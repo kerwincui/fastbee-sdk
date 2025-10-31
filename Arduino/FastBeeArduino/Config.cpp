@@ -60,7 +60,7 @@ char *mqttPwd = (char*)"P63653937TRQ8F27";
 char mqttSecret[17] = "KV52PPZ813EFCQD8";
 
 // NTP地址（用于获取时间,修改为自己部署项目的接口地址）
-String ntpServer = "http://fastbee.cn:8080/iot/tool/ntp?deviceSendTime=";
+String ntpServer = "http://iot.fastbee.cn:8080/iot/tool/ntp?deviceSendTime=";
 
 /********************************** end 可配置的项 **********************************/
 
