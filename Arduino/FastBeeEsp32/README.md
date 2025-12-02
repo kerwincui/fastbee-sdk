@@ -4,7 +4,7 @@
 * flash: 4MB以上
 * 依赖库:ESP32-Arduino, bblanchon/ArduinoJson@^6.21.3, links2004/WebSockets@^2.3.6, knolleary/PubSubClient@^2.8, eModbus1.7.4
 
-### 参考设备
+### 设备图
 ![设备图](./device.png)
 
 * 芯片使用ESP32-WROOM-32U
@@ -39,7 +39,7 @@
 
 ### 循环依赖处理
 * 使用前向声明和指针
-* 基础模块使用单例模式
+* 基础模块使用单例模式，工具类使用静态类
 
 
 ### 系统架构
