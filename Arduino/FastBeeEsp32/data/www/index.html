@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FB100设备管理</title>
+    <style>
+        :root {
+            --primary: #2c80ff;
+            --primary-dark: #1a6fe0;
+            --secondary: #0446aa;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --light: #f8f9fa;
+            --dark: #343a40;
+            --gray: #6c757d;
+            --sidebar-width: 220px;
+            --header-height: 60px;
+            --border-radius: 6px;
+            --shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        
+        /* 登录页面 */
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            padding: 20px;
+        }
+        
+        .login-card {
+            background: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            width: 100%;
+            max-width: 400px;
+            padding: 30px;
+        }
+        
+        .login-logo {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        
+        .login-logo .icon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 15px;
+            background-color: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .login-title {
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--secondary);
+            margin-bottom: 5px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark);
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: var(--border-radius);
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .form-control:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(44, 128, 255, 0.2);
+            outline: none;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--border-radius);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        .btn:hover {
+            background-color: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-block {
+            width: 100%;
+        }
+        
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+        }
+        
+        .btn-outline:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .alert {
+            padding: 10px 15px;
+            border-radius: var(--border-radius);
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        /* 主应用布局 */
+        .app-container {
+            display: none;
+            min-height: 100vh;
+        }
+        
+        /* 侧边栏 */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--secondary);
+            color: white;
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        
+        .sidebar-header {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .sidebar-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .sidebar-menu {
+            padding: 15px 0;
+        }
+        
+        .menu-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            border-left: 4px solid transparent;
+        }
+        
+        .menu-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .menu-item.active {
+            background-color: rgba(255, 255, 255, 0.15);
+            border-left-color: var(--primary);
+        }
+        
+        .menu-item .icon {
+            margin-right: 12px;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            height: var(--header-height);
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .page-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--secondary);
+        }
+        
+        .user-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+        
+        /* 内容区域 */
+        .content {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        /* 卡片样式 */
+        .card {
+            background-color: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .card-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--secondary);
+        }
+        
+        .card-body {
+            padding: 20px;
+        }
+        
+        /* 仪表盘样式 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            font-weight: bold;
+            font-size: 20px;
+            color: white;
+        }
+        
+        .stat-info {
+            flex: 1;
+        }
+        
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            color: var(--gray);
+            font-size: 13px;
+        }
+        
+        /* 表格样式 */
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .table th, .table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .status-online {
+            background-color: #e8f7ef;
+            color: var(--success);
+        }
+        
+        .status-warning {
+            background-color: #fef5e6;
+            color: var(--warning);
+        }
+        
+        .status-offline {
+            background-color: #fde8e8;
+            color: var(--danger);
+        }
+        
+        /* 表单样式 */
+        .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            margin: 0 -10px;
+        }
+        
+        .form-col {
+            flex: 1;
+            padding: 0 10px;
+            min-width: 250px;
+        }
+        
+        /* 配置选项卡样式 */
+        .config-tabs {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 20px;
+        }
+        
+        .config-tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .config-tab.active {
+            border-bottom-color: var(--primary);
+            color: var(--primary);
+            font-weight: 500;
+        }
+        
+        .config-tab:hover:not(.active) {
+            background-color: #f8f9fa;
+        }
+        
+        .config-content {
+            display: none;
+        }
+        
+        .config-content.active {
+            display: block;
+        }
+        
+        /* 模态框样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background-color: white;
+            border-radius: var(--border-radius);
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+        
+        .modal-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--secondary);
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: var(--gray);
+        }
+        
+        .modal-body {
+            padding: 20px;
+        }
+        
+        .modal-footer {
+            padding: 15px 20px;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 60px;
+            }
+            
+            .sidebar .menu-item span {
+                display: none;
+            }
+            
+            .sidebar-header h2 {
+                display: none;
+            }
+            
+            .main-content {
+                margin-left: 60px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header {
+                padding: 0 15px;
+            }
+            
+            .content {
+                padding: 15px;
+            }
+            
+            .user-name {
+                display: none;
+            }
+            
+            .form-row {
+                flex-direction: column;
+            }
+            
+            .form-col {
+                width: 100%;
+            }
+        }
+        
+        /* 页面切换 */
+        .page {
+            display: none;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        /* 版权信息 */
+        .copyright {
+            text-align: center;
+            padding: 20px;
+            color: var(--gray);
+            font-size: 12px;
+            border-top: 1px solid #eee;
+            margin-top: 20px;
+        }
+        
+        .log-item {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .log-time {
+            color: var(--gray);
+            font-size: 12px;
+            margin-right: 10px;
+        }
+        
+        .log-level {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+            margin-right: 8px;
+        }
+        
+        .log-info {
+            background-color: #e8f4fd;
+            color: var(--primary);
+        }
+        
+        .log-warning {
+            background-color: #fef5e6;
+            color: var(--warning);
+        }
+        
+        .log-error {
+            background-color: #fde8e8;
+            color: var(--danger);
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录页面 -->
+    <div id="login-page" class="login-container">
+        <div class="login-card">
+            <div class="login-logo">
+                <div class="icon">FB</div>
+                <h1 class="login-title">FB-E100设备管理</h1>
+            </div>
+            
+            <form id="login-form">
+                <div class="form-group">
+                    <label class="form-label" for="username">用户名</label>
+                    <input type="text" id="username" class="form-control" placeholder="请输入用户名" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="password">密码</label>
+                    <input type="password" id="password" class="form-control" placeholder="请输入密码" required>
+                </div>
+                
+                <div class="alert alert-danger" id="login-error">用户名或密码错误！</div>
+                
+                <button type="submit" class="btn btn-block">登录系统</button>
+            </form>
+            
+            <div class="copyright">
+                © 2023 FastBee物联网平台
+            </div>
+        </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div id="app" class="app-container">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>FB100设备管理</h2>
+            </div>
+            
+            <div class="sidebar-menu">
+                <div class="menu-item active" data-page="dashboard">
+                    <div class="icon">📊</div>
+                    <span>设备监控仪表盘</span>
+                </div>
+                
+                <div class="menu-item" data-page="device-config">
+                    <div class="icon">⚙️</div>
+                    <span>设备配置</span>
+                </div>
+                
+                <div class="menu-item" data-page="network">
+                    <div class="icon">🌐</div>
+                    <span>网络设置</span>
+                </div>
+                
+                <div class="menu-item" data-page="data-management">
+                    <div class="icon">💾</div>
+                    <span>数据管理</span>
+                </div>
+                
+                <div class="menu-item" data-page="system-monitor">
+                    <div class="icon">📈</div>
+                    <span>系统监控</span>
+                </div>
+                
+                <div class="menu-item" data-page="user-management">
+                    <div class="icon">👥</div>
+                    <span>用户管理</span>
+                </div>
+                
+                <div class="menu-item" data-page="logs">
+                    <div class="icon">📋</div>
+                    <span>设备日志</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <!-- 顶部栏 -->
+            <div class="header">
+                <h2 class="page-title">设备监控仪表盘</h2>
+                
+                <div class="user-actions">
+                    <div class="user-info">
+                        <div class="user-avatar">AD</div>
+                        <span class="user-name">管理员</span>
+                    </div>
+                    
+                    <button class="btn btn-outline" id="change-password-btn">修改密码</button>
+                    <button class="btn btn-outline" id="logout-btn">退出登录</button>
+                </div>
+            </div>
+
+            <!-- 内容区域 -->
+            <div class="content">
+                <!-- 仪表盘页面 -->
+                <div id="dashboard" class="page active">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon" style="background-color: var(--primary);">C</div>
+                            <div class="stat-info">
+                                <div class="stat-value">42%</div>
+                                <div class="stat-label">CPU使用率</div>
+                            </div>
+                        </div>
+                        
+                        <div class="stat-card">
+                            <div class="stat-icon" style="background-color: var(--success);">M</div>
+                            <div class="stat-info">
+                                <div class="stat-value">68%</div>
+                                <div class="stat-label">内存使用率</div>
+                            </div>
+                        </div>
+                        
+                        <div class="stat-card">
+                            <div class="stat-icon" style="background-color: var(--warning);">S</div>
+                            <div class="stat-info">
+                                <div class="stat-value">35%</div>
+                                <div class="stat-label">存储使用率</div>
+                            </div>
+                        </div>
+                        
+                        <div class="stat-card">
+                            <div class="stat-icon" style="background-color: var(--danger);">T</div>
+                            <div class="stat-info">
+                                <div class="stat-value">42°C</div>
+                                <div class="stat-label">设备温度</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">设备状态</h3>
+                        </div>
+                        <div class="card-body">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>设备名称</th>
+                                        <th>状态</th>
+                                        <th>最后更新</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>主控制器</td>
+                                        <td><span class="status-badge status-online">运行正常</span></td>
+                                        <td>2023-07-20 14:30:25</td>
+                                        <td><button class="btn">查看详情</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td>传感器模块</td>
+                                        <td><span class="status-badge status-online">运行正常</span></td>
+                                        <td>2023-07-20 14:28:10</td>
+                                        <td><button class="btn">查看详情</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td>通信模块</td>
+                                        <td><span class="status-badge status-warning">警告</span></td>
+                                        <td>2023-07-20 13:45:33</td>
+                                        <td><button class="btn">查看详情</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 设备配置页面 -->
+                <div id="device-config" class="page">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">通信协议配置</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="config-tabs">
+                                <div class="config-tab active" data-tab="modbus-rtu">Modbus RTU</div>
+                                <div class="config-tab" data-tab="mqtt">MQTT</div>
+                                <div class="config-tab" data-tab="http">HTTP</div>
+                            </div>
+                            
+                            <!-- Modbus RTU 配置 -->
+                            <div id="modbus-rtu" class="config-content active">
+                                <form id="modbus-rtu-form">
+                                    <div class="form-row">
+                                        <div class="form-col">
+                                            <div class="form-group">
+                                                <label class="form-label" for="rtu-port">串口端口</label>
+                                                <input type="text" id="rtu-port" class="form-control" value="/dev/ttyS0">
+                                            </div>
+                                        </div>
+                                        <div class="form-col">
+                                            <div class="form-group">
+                                                <label class="form-label" for="rtu-baudrate">波特率</label>
+                                                <select id="rtu-baudrate" class="form-control">
+                                                    <option value="9600">9600</option>
+                                                    <option value="19200" selected>19200</option>
+                                                    <option value="38400">38400</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="alert alert-success" id="modbus-rtu-success" style="display: none;">配置保存成功！</div>
+                                    
+                                    <button type="submit" class="btn">保存配置</button>
+                                </form>
+                            </div>
+                            
+                            <!-- MQTT 配置 -->
+                            <div id="mqtt" class="config-content">
+                                <form id="mqtt-form">
+                                    <div class="form-row">
+                                        <div class="form-col">
+                                            <div class="form-group">
+                                                <label class="form-label" for="mqtt-broker">MQTT Broker</label>
+                                                <input type="text" id="mqtt-broker" class="form-control" value="mqtt.broker.com">
+                                            </div>
+                                        </div>
+                                        <div class="form-col">
+                                            <div class="form-group">
+                                                <label class="form-label" for="mqtt-port">端口</label>
+                                                <input type="number" id="mqtt-port" class="form-control" value="1883">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="alert alert-success" id="mqtt-success" style="display: none;">配置保存成功！</div>
+                                    
+                                    <button type="submit" class="btn">保存配置</button>
+                                </form>
+                            </div>
+                            
+                            <!-- HTTP 配置 -->
+                            <div id="http" class="config-content">
+                                <form id="http-form">
+                                    <div class="form-row">
+                                        <div class="form-col">
+                                            <div class="form-group">
+                                                <label class="form-label" for="http-url">服务地址</label>
+                                                <input type="text" id="http-url" class="form-control" value="https://api.example.com">
+                                            </div>
+                                        </div>
+                                        <div class="form-col">
+                                            <div class="form-group">
+                                                <label class="form-label" for="http-interval">上报间隔(秒)</label>
+                                                <input type="number" id="http-interval" class="form-control" value="60">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="alert alert-success" id="http-success" style="display: none;">配置保存成功！</div>
+                                    
+                                    <button type="submit" class="btn">保存配置</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 网络设置页面 -->
+                <div id="network" class="page">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">网络设置</h3>
+                        </div>
+                        <div class="card-body">
+                            <form id="network-form">
+                                <div class="form-row">
+                                    <div class="form-col">
+                                        <div class="form-group">
+                                            <label class="form-label" for="network-ip">IP地址</label>
+                                            <input type="text" id="network-ip" class="form-control" value="192.168.1.100">
+                                        </div>
+                                    </div>
+                                    <div class="form-col">
+                                        <div class="form-group">
+                                            <label class="form-label" for="network-gateway">网关</label>
+                                            <input type="text" id="network-gateway" class="form-control" value="192.168.1.1">
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="alert alert-success" id="network-success" style="display: none;">配置保存成功！</div>
+                                
+                                <button type="submit" class="btn">保存配置</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据管理页面 -->
+                <div id="data-management" class="page">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">数据管理</h3>
+                        </div>
+                        <div class="card-body">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>数据ID</th>
+                                        <th>数据类型</th>
+                                        <th>数值</th>
+                                        <th>时间戳</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>001</td>
+                                        <td>温度</td>
+                                        <td>25.6°C</td>
+                                        <td>2023-07-20 14:30:25</td>
+                                        <td><button class="btn">导出</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td>002</td>
+                                        <td>湿度</td>
+                                        <td>65%</td>
+                                        <td>2023-07-20 14:30:25</td>
+                                        <td><button class="btn">导出</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td>003</td>
+                                        <td>压力</td>
+                                        <td>101.3kPa</td>
+                                        <td>2023-07-20 14:30:25</td>
+                                        <td><button class="btn">导出</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统监控页面 -->
+                <div id="system-monitor" class="page">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">系统监控</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="stats-grid">
+                                <div class="stat-card">
+                                    <div class="stat-icon" style="background-color: var(--primary);">U</div>
+                                    <div class="stat-info">
+                                        <div class="stat-value">12小时</div>
+                                        <div class="stat-label">运行时间</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="stat-card">
+                                    <div class="stat-icon" style="background-color: var(--success);">N</div>
+                                    <div class="stat-info">
+                                        <div class="stat-value">256</div>
+                                        <div class="stat-label">连接数</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="stat-card">
+                                    <div class="stat-icon" style="background-color: var(--warning);">D</div>
+                                    <div class="stat-info">
+                                        <div class="stat-value">1.2MB</div>
+                                        <div class="stat-label">数据流量</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>服务名称</th>
+                                        <th>状态</th>
+                                        <th>CPU使用</th>
+                                        <th>内存使用</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>数据采集服务</td>
+                                        <td><span class="status-badge status-online">运行中</span></td>
+                                        <td>15%</td>
+                                        <td>32MB</td>
+                                        <td><button class="btn">重启</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td>通信服务</td>
+                                        <td><span class="status-badge status-online">运行中</span></td>
+                                        <td>8%</td>
+                                        <td>24MB</td>
+                                        <td><button class="btn">重启</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Web服务</td>
+                                        <td><span class="status-badge status-online">运行中</span></td>
+                                        <td>5%</td>
+                                        <td>16MB</td>
+                                        <td><button class="btn">重启</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 用户管理页面 -->
+                <div id="user-management" class="page">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">用户管理</h3>
+                            <button class="btn" id="add-user-btn">添加用户</button>
+                        </div>
+                        <div class="card-body">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>用户名</th>
+                                        <th>角色</th>
+                                        <th>最后登录</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>admin</td>
+                                        <td>管理员</td>
+                                        <td>2023-07-20 14:30:25</td>
+                                        <td><span class="status-badge status-online">启用</span></td>
+                                        <td>
+                                            <button class="btn">编辑</button>
+                                            <button class="btn">禁用</button>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>user1</td>
+                                        <td>操作员</td>
+                                        <td>2023-07-20 10:15:33</td>
+                                        <td><span class="status-badge status-online">启用</span></td>
+                                        <td>
+                                            <button class="btn">编辑</button>
+                                            <button class="btn">禁用</button>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>user2</td>
+                                        <td>查看者</td>
+                                        <td>2023-07-19 16:45:22</td>
+                                        <td><span class="status-badge status-offline">禁用</span></td>
+                                        <td>
+                                            <button class="btn">编辑</button>
+                                            <button class="btn">启用</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 设备日志页面 -->
+                <div id="logs" class="page">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">设备日志</h3>
+                            <button class="btn" id="clear-logs-btn">清空日志</button>
+                        </div>
+                        <div class="card-body">
+                            <div class="log-item">
+                                <span class="log-time">2023-07-20 14:30:25</span>
+                                <span class="log-level log-info">INFO</span>
+                                系统启动完成
+                            </div>
+                            <div class="log-item">
+                                <span class="log-time">2023-07-20 14:28:10</span>
+                                <span class="log-level log-info">INFO</span>
+                                数据采集服务启动
+                            </div>
+                            <div class="log-item">
+                                <span class="log-time">2023-07-20 14:25:33</span>
+                                <span class="log-level log-warning">WARN</span>
+                                传感器连接超时
+                            </div>
+                            <div class="log-item">
+                                <span class="log-time">2023-07-20 14:20:15</span>
+                                <span class="log-level log-error">ERROR</span>
+                                通信模块初始化失败
+                            </div>
+                            <div class="log-item">
+                                <span class="log-time">2023-07-20 14:15:42</span>
+                                <span class="log-level log-info">INFO</span>
+                                设备重启完成
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="copyright">
+                © 2023 FastBee物联网平台 - FB100设备管理系统
+            </div>
+        </div>
+    </div>
+
+    <!-- 修改密码模态框 -->
+    <div id="change-password-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">修改密码</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <form id="change-password-form">
+                    <div class="form-group">
+                        <label class="form-label" for="current-password">当前密码</label>
+                        <input type="password" id="current-password" class="form-control" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="new-password">新密码</label>
+                        <input type="password" id="new-password" class="form-control" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="confirm-password">确认新密码</label>
+                        <input type="password" id="confirm-password" class="form-control" required>
+                    </div>
+                    
+                    <div class="alert alert-danger" id="password-error">密码错误或新密码不匹配！</div>
+                    <div class="alert alert-success" id="password-success">密码修改成功！</div>
+                </form>
+            </div>
+            
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="cancel-password-btn">取消</button>
+                <button class="btn" id="confirm-password-btn">确认修改</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模拟登录功能
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('login-error');
+            
+            // 简单模拟登录验证
+            if (username === 'admin' && password === 'admin') {
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('app').style.display = 'flex';
+                errorDiv.style.display = 'none';
+            } else {
+                errorDiv.style.display = 'block';
+            }
+        });
+        
+        // 菜单切换功能
+        const menuItems = document.querySelectorAll('.menu-item');
+        const pages = document.querySelectorAll('.page');
+        const pageTitle = document.querySelector('.page-title');
+        
+        menuItems.forEach(item => {
+            item.addEventListener('click', function() {
+                // 更新菜单激活状态
+                menuItems.forEach(mi => mi.classList.remove('active'));
+                this.classList.add('active');
+                
+                // 显示对应页面
+                const pageId = this.getAttribute('data-page');
+                pages.forEach(page => {
+                    page.classList.remove('active');
+                    if (page.id === pageId) {
+                        page.classList.add('active');
+                    }
+                });
+                
+                // 更新页面标题
+                pageTitle.textContent = this.querySelector('span').textContent;
+            });
+        });
+        
+        // 退出登录功能
+        document.getElementById('logout-btn').addEventListener('click', function() {
+            document.getElementById('app').style.display = 'none';
+            document.getElementById('login-page').style.display = 'flex';
+            document.getElementById('login-form').reset();
+            document.getElementById('login-error').style.display = 'none';
+        });
+        
+        // 修改密码功能
+        const changePasswordBtn = document.getElementById('change-password-btn');
+        const changePasswordModal = document.getElementById('change-password-modal');
+        const cancelPasswordBtn = document.getElementById('cancel-password-btn');
+        const modalClose = document.querySelector('.modal-close');
+        const confirmPasswordBtn = document.getElementById('confirm-password-btn');
+        
+        changePasswordBtn.addEventListener('click', function() {
+            changePasswordModal.style.display = 'flex';
+        });
+        
+        function closePasswordModal() {
+            changePasswordModal.style.display = 'none';
+            document.getElementById('change-password-form').reset();
+            document.getElementById('password-error').style.display = 'none';
+            document.getElementById('password-success').style.display = 'none';
+        }
+        
+        cancelPasswordBtn.addEventListener('click', closePasswordModal);
+        modalClose.addEventListener('click', closePasswordModal);
+        
+        confirmPasswordBtn.addEventListener('click', function() {
+            const currentPassword = document.getElementById('current-password').value;
+            const newPassword = document.getElementById('new-password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+            const errorDiv = document.getElementById('password-error');
+            const successDiv = document.getElementById('password-success');
+            
+            // 简单验证
+            if (currentPassword !== 'admin') {
+                errorDiv.textContent = '当前密码不正确';
+                errorDiv.style.display = 'block';
+                successDiv.style.display = 'none';
+                return;
+            }
+            
+            if (newPassword !== confirmPassword) {
+                errorDiv.textContent = '新密码与确认密码不匹配';
+                errorDiv.style.display = 'block';
+                successDiv.style.display = 'none';
+                return;
+            }
+            
+            if (newPassword.length < 6) {
+                errorDiv.textContent = '新密码长度至少6位';
+                errorDiv.style.display = 'block';
+                successDiv.style.display = 'none';
+                return;
+            }
+            
+            // 模拟修改密码成功
+            errorDiv.style.display = 'none';
+            successDiv.style.display = 'block';
+            
+            // 3秒后关闭模态框
+            setTimeout(() => {
+                closePasswordModal();
+            }, 2000);
+        });
+        
+        // 配置选项卡切换
+        const configTabs = document.querySelectorAll('.config-tab');
+        const configContents = document.querySelectorAll('.config-content');
+        
+        configTabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                // 更新选项卡激活状态
+                configTabs.forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                
+                // 显示对应内容
+                const tabId = this.getAttribute('data-tab');
+                configContents.forEach(content => {
+                    content.classList.remove('active');
+                    if (content.id === tabId) {
+                        content.classList.add('active');
+                    }
+                });
+            });
+        });
+        
+        // 表单提交处理
+        const forms = document.querySelectorAll('form');
+        forms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const successId = this.id.replace('-form', '-success');
+                const successDiv = document.getElementById(successId);
+                
+                if (successDiv) {
+                    successDiv.style.display = 'block';
+                    setTimeout(() => {
+                        successDiv.style.display = 'none';
+                    }, 3000);
+                }
+            });
+        });
+        
+        // 初始化页面
+        document.getElementById('login-error').style.display = 'none';
+        document.getElementById('password-error').style.display = 'none';
+        document.getElementById('password-success').style.display = 'none';
+        
+        // 隐藏所有成功消息
+        const successAlerts = document.querySelectorAll('.alert-success');
+        successAlerts.forEach(alert => {
+            alert.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
