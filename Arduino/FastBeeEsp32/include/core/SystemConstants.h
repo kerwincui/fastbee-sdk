@@ -402,12 +402,4 @@ namespace ErrorCodes {
     constexpr int OTA_VERIFY_FAILED = -402;
 }
 
-#endif // SYSTEM_CONSTANTS_H
-
-
-// 使用示例
-// 使用网络配置
-// WiFi.softAP(Network::DEFAULT_AP_SSID, Network::DEFAULT_AP_PASSWORD);
-    
-// 使用文件系统路径
-// String configPath = FileSystem::SYSTEM_CONFIG_FILE;
+#endif

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:30:40
+ */
+
 #include "protocols/CoAPHandler.h"
 #include <LittleFS.h>
 #include <ArduinoJson.h>

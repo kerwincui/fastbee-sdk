@@ -1,4 +1,3 @@
-// DNSServer.h
 #ifndef DNSServer_h
 #define DNSServer_h
 
@@ -76,4 +75,4 @@ private:
     String _readNameFromBuffer(WiFiUDP &udp);
 };
 
-#endif // DNSServer_h
+#endif

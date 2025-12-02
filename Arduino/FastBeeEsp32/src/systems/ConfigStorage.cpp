@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:32:23
+ */
+
 #include "systems/ConfigStorage.h"
 #include "core/ConfigDefines.h"
 #include <LittleFS.h>

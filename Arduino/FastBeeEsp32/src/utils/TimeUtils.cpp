@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:33:27
+ */
+
 #include "utils/TimeUtils.h"
 #include "utils/StringUtils.h"
 #include <Ticker.h>

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:29:30
+ */
+
 #include "core/GPIOManager.h"
 #include "systems/LoggerSystem.h"
 
@@ -268,12 +275,12 @@ void GPIOManager::printStatus() const {
     Serial.println("=== GPIO Status ===");
     // Serial.println("Configured pins: %d", pinStates.size());
     
-    // for (const auto& pair : pinStates) {
-    //     const auto& state = pair.second;
-    //     Serial.println("Pin %2d: %-15s Mode:%-20s State:%-8s", 
-    //              state.config.pin,
-    //              state.config.name.c_str(),
-    //              String(static_cast<int>(state.config.mode)).c_str(),
-    //              String(static_cast<int>(state.currentState)).c_str());
-    // }
+    for (const auto& pair : pinStates) {
+        const auto& state = pair.second;
+        // Serial.println("Pin %2d: %-15s Mode:%-20s State:%-8s", 
+        //          state.config.pin,
+        //          state.config.name.c_str(),
+        //          String(static_cast<int>(state.config.mode)).c_str(),
+        //          String(static_cast<int>(state.currentState)).c_str());
+    }
 }

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:31:37
+ */
+
 #include "protocols/TCPHandler.h"
 #include <LittleFS.h>
 #include <ArduinoJson.h>

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:30:15
+ */
+
 #include "Network/OTAManager.h"
 #include <ArduinoJson.h>
 

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:33:18
+ */
+
 #include "utils/StringUtils.h"
 #include <Arduino.h>
 #include <sstream>

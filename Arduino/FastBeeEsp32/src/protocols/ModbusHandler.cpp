@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:31:03
+ */
+
 #include "protocols/ModbusHandler.h"
 #include <ArduinoJson.h>
 

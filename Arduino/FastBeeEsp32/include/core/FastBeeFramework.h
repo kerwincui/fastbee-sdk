@@ -16,6 +16,7 @@ class OTAManager;
 class TaskManager;
 class HealthMonitor;
 class UserManager;
+class AuthManager;
 class ProtocolManager;
 class ConfigStorage;
 
@@ -30,6 +31,7 @@ private:
     TaskManager* taskManager;
     HealthMonitor* healthMonitor;
     UserManager* userManager;
+    AuthManager* authManager;
     ProtocolManager* protocolManager;
     
     // 系统状态
@@ -45,7 +47,6 @@ public:
     void shutdown();
     
     // 子系统访问方法
-    LoggerSystem* getLogger() { return logger; }
     NetworkManager* getNetwork() { return network; }
     WebConfigManager* getWebConfig() { return webConfig; }
 };

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:31:54
+ */
+
 #include "security/AuthManager.h"
 #include "Security/UserManager.h"
 #include "Systems/LoggerSystem.h"

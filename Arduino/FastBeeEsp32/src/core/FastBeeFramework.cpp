@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:28:57
+ */
+
 #include "core/FastBeeFramework.h"
 #include "systems/LoggerSystem.h"
 #include "network/NetworkManager.h"
@@ -6,6 +13,7 @@
 #include "systems/TaskManager.h"
 #include "systems/HealthMonitor.h"
 #include "security/UserManager.h"
+#include "security/AuthManager.h"
 #include "protocols/ProtocolManager.h"
 #include "systems/ConfigStorage.h"
 #include "utils/TimeUtils.h"
@@ -21,6 +29,7 @@ FastBeeFramework::FastBeeFramework() {
     taskManager = new TaskManager();
     healthMonitor = new HealthMonitor();
     userManager = new UserManager();
+    authManager = new AuthManager();
     protocolManager = new ProtocolManager();
 }
 
@@ -34,6 +43,7 @@ FastBeeFramework::~FastBeeFramework() {
     delete taskManager;
     delete healthMonitor;
     delete userManager;
+    delete authManager;
     delete protocolManager;
 }
 
@@ -89,6 +99,12 @@ bool FastBeeFramework::initialize() {
     
     if (!userManager->initialize()) {
         LOG_ERROR("Failed to initialize user manager");
+        return false;
+    }
+
+    // 初始化认证管理器
+    if (!authManager->initialize()) {
+        LOG_ERROR("Failed to initialize auth manager!");
         return false;
     }
     

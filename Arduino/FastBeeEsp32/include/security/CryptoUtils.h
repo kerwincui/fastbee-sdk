@@ -334,4 +334,4 @@ public:
     static bool constantTimeCompare(const uint8_t* a, const uint8_t* b, size_t length);
 };
 
-#endif // CRYPTO_UTILS_H
+#endif

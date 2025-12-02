@@ -367,4 +367,4 @@ public:
     static String hashPassword(const String& password, const String& salt = "");
 };
 
-#endif // AUTH_MANAGER_H
+#endif

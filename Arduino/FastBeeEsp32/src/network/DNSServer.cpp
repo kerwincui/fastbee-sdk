@@ -1,4 +1,10 @@
-// DNSServer.cpp
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:29:43
+ */
+
 #include "network/DNSServer.h"
 #include <lwip/def.h>
 

@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:32:41
+ */
+
 #include "systems/HealthMonitor.h"
 #include <esp_heap_caps.h>
 #include <LittleFS.h>

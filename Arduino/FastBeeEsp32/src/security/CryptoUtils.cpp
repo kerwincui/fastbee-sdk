@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:32:02
+ */
+
 #include "security/CryptoUtils.h"
 #include "systems/LoggerSystem.h"
 #include <esp_system.h>

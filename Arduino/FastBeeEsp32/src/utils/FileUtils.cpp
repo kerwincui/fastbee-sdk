@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:33:09
+ */
+
 #include "utils/FileUtils.h"
 #include "utils/StringUtils.h"
 #include "utils/TimeUtils.h"

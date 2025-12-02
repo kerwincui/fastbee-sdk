@@ -709,3 +709,13 @@ void handleLogin() {
 * 会话管理：多会话支持、会话状态监控
 * 安全配置：可配置的安全策略
 * 审计日志：完整的认证事件记录
+
+
+### 示例
+```
+// 使用网络配置
+// WiFi.softAP(Network::DEFAULT_AP_SSID, Network::DEFAULT_AP_PASSWORD);
+    
+// 使用文件系统路径
+// String configPath = FileSystem::SYSTEM_CONFIG_FILE;
+```

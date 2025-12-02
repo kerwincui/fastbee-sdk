@@ -1,3 +1,10 @@
+/**
+ *@description: 
+ *@author: kerwincui
+ *@copyright:FastBee All rights reserved.
+ *@date: 2025-12-02 17:30:53
+ */
+
 #include "protocols/HTTPClientWrapper.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
