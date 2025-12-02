@@ -11,13 +11,10 @@
 // 订阅系统主题
 void subscribeTopic() {
   mqttClient.subscribe((prefix + sInfoTopic).c_str(), 1);
-  mqttClient.subscribe((prefix + sOtaTopic).c_str(), 1);
-  mqttClient.subscribe((prefix + sNtpTopic).c_str(), 1);
-  mqttClient.subscribe((prefix + sPropertyTopic).c_str(), 1);
   mqttClient.subscribe((prefix + sFunctionTopic).c_str(), 1);
-  mqttClient.subscribe((prefix + sPropertyOnline).c_str(), 1);
-  mqttClient.subscribe((prefix + sFunctionOnline).c_str(), 1);
   mqttClient.subscribe((prefix + sMonitorTopic).c_str(), 1);
+  mqttClient.subscribe((prefix + sNtpTopic).c_str(), 1);
+  mqttClient.subscribe(("/" + (String)deviceNum + sOtaUpgradeTopic).c_str(), 1);
   printMsg("订阅主题完成");
 }
 
@@ -37,12 +34,12 @@ void publishInfo() {
   summary["author"] = "kerwincui";
   summary["version"] = 1.6;
   summary["create"] = "2022-06-06";
-
+  
+  printMsg("主题为:" + prefix + pInfoTopic);
   printMsg("发布设备信息:");
   serializeJson(doc, Serial);
   String output;
   serializeJson(doc, output);
-  printMsg("主题为:" + prefix + pInfoTopic);
   mqttClient.publish((prefix + pInfoTopic).c_str(), output.c_str());
 }
 
@@ -65,23 +62,23 @@ void publishProperty(String msg) {
   mqttClient.publish((prefix + pPropertyTopic).c_str(), msg.c_str());
 }
 
-// 4.发布功能
-void publishFunction(String msg) {
-  printMsg("发布功能:" + prefix + pFunctionTopic);
-  printMsg("消息:" + msg);
-  mqttClient.publish((prefix + pFunctionTopic).c_str(), msg.c_str());
-}
-
-// 5.发布事件
+// 4.发布事件
 void publishEvent(String msg) {
   printMsg("发布事件:" + prefix + pEventTopic);
   printMsg("消息:" + msg);
   mqttClient.publish((prefix + pEventTopic).c_str(), msg.c_str());
 }
 
-// 6.发布实时监测数据
+// 5.发布实时监测数据
 void publishMonitor(String msg) {
   // 发布实时监测数据（不会存储，需要实时存储则发布为属性）
   printMsg("发布实时监测消息:" + msg);
   mqttClient.publish((prefix + pMonitorTopic).c_str(), msg.c_str());
+}
+
+// 6.发布设备升级进度
+void publishOtaProgress(String msg){
+  printMsg("发布升级进度:" + msg);
+  printMsg("发布主题：/" + (String)deviceNum + sOtaReplayTopic);
+  mqttClient.publish(("/" + (String)deviceNum + sOtaReplayTopic).c_str(), msg.c_str());
 }

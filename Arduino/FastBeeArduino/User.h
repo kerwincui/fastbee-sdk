@@ -11,6 +11,7 @@
 
 #include "Config.h"
 #include "Mqtt.h"
+#include "Update.h"
 #include <OneButton.h>  // 版本2.0.4
 
 extern OneButton button;
@@ -19,8 +20,6 @@ extern OneButton button;
 void initUser();
 // Mqtt回调
 void mqttCallback(char *topic, byte *payload, unsigned int length);
-// 属性处理（物模型）
-void processProperty(String msg);
 // 功能处理（物模型）
 void processFunction(String msg);
 // 事件处理（无模型）

@@ -30,6 +30,7 @@ void initUser() {
 // Mqtt回调
 void mqttCallback(char *topic, byte *payload, unsigned int length) {
   blink();
+  printMsg("订阅到主题："+ (String)topic);
   printMsg("接收数据：");
   String data = "";
   for (int i = 0; i < length; i++) {
@@ -37,7 +38,8 @@ void mqttCallback(char *topic, byte *payload, unsigned int length) {
     data += (char)payload[i];
   }
 
-  if (strcmp(topic, (prefix + sOtaTopic).c_str()) == 0) {
+printMsg("需要匹配的主题：/" + (String)deviceNum + sOtaUpgradeTopic);
+if (strcmp(topic, ("/" + (String)deviceNum + sOtaUpgradeTopic).c_str()) == 0) {
     printMsg("订阅到设备升级指令...");
     StaticJsonDocument<256> doc;
     DeserializationError error = deserializeJson(doc, payload);
@@ -46,10 +48,17 @@ void mqttCallback(char *topic, byte *payload, unsigned int length) {
       Serial.println(error.f_str());
       return;
     }
-    String newVersion = doc["version"];
-    String downloadUrl = doc["downloadUrl"];
-    printMsg("固件版本：" + newVersion);
-    printMsg("下载地址：" + downloadUrl);
+    String version = doc["version"];
+    String url = doc["url"];
+    String status = doc["status"];
+    otaTaskId = doc["taskId"];
+    printMsg("任务ID:" + (String)otaTaskId);
+    printMsg("升级链接：" + url);
+    printMsg("最新版本：" + version);
+    printMsg("设备状态：" + status);
+    // 开始升级
+    // url=http://177.7.0.13:8080/   profile/iot/1/2024-0907-014233.bin
+    updateBegin("http://" + (String)mqttHost + ":8080" + url);   
   } else if (strcmp(topic, (prefix + sInfoTopic).c_str()) == 0) {
     printMsg("订阅到设备信息...");
     // 发布设备信息
@@ -70,10 +79,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length) {
     float deviceRecvTime = millis();
     float now = (serverSendTime + serverRecvTime + deviceRecvTime - deviceSendTime) / 2;
     printMsg("当前时间：" + String(now, 0));
-  } else if (strcmp(topic, (prefix + sPropertyTopic).c_str()) == 0 || strcmp(topic, (prefix + sPropertyOnline).c_str()) == 0) {
-    printMsg("订阅到属性指令...");
-    processProperty(data);
-  } else if (strcmp(topic, (prefix + sFunctionTopic).c_str()) == 0 || strcmp(topic, (prefix + sFunctionOnline).c_str()) == 0) {
+  } else if (strcmp(topic, (prefix + sFunctionTopic).c_str()) == 0) {
     printMsg("订阅到功能指令...");
     processFunction(data);
   } else if (strcmp(topic, (prefix + sMonitorTopic).c_str()) == 0) {
@@ -127,25 +133,6 @@ String randomPropertyData() {
   return output;
 }
 
-// 物模型-属性处理
-void processProperty(String msg) {
-  StaticJsonDocument<1024> doc;
-  DeserializationError error = deserializeJson(doc, msg);
-  if (error) {
-    Serial.print(F("deserializeJson() failed: "));
-    Serial.println(error.f_str());
-    return;
-  }
-  for (JsonObject object : doc.as<JsonArray>()) {
-    // 匹配云端定义的属性（不包含属性中的监测数据）
-    const char *id = object["id"];
-    const char *value = object["value"];
-    printMsg((String)id + "：" + (String)value);
-  }
-  // 最后发布属性，服务端订阅存储（重要）
-  publishProperty(msg);
-}
-
 // 物模型-功能处理
 void processFunction(String msg) {
   StaticJsonDocument<1024> doc;
@@ -159,7 +146,7 @@ void processFunction(String msg) {
     // 匹配云端定义的功能
     const char *id = object["id"];
     const char *value = object["value"];
-    if (strcmp(id, "light_switch") == 0) {
+    if (strcmp(id, "switch") == 0) {
       printMsg("开关 switch：" + (String)value);
       if (strcmp(value, "1") == 0) {
         // 打开继电器
@@ -187,8 +174,8 @@ void processFunction(String msg) {
       }
     }
   }
-  // 最后发布功能,服务端订阅存储（重要）
-  publishFunction(msg);
+  // 最后上报,服务端订阅存储（重要）
+  publishProperty(msg);
 }
 
 // 物模型-事件上传

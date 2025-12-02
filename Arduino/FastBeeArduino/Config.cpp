@@ -18,46 +18,43 @@ int monitorCount = 0;
 long monitorInterval = 1000;
 bool isApMode = false;
 
-// Mqtt订阅的主题，前缀格式为： /productId/devicenumber
+// Mqtt订阅的主题，前缀格式为： /productId/devicenumber(需要控制订阅主题数量,不然订阅后回调没响应,后续升级新版本再测试)
 String prefix = "";
 String sInfoTopic = "/info/get";
-String sOtaTopic = "/ota/get";
+String sOtaUpgradeTopic = "/http/upgrade/set";
 String sNtpTopic = "/ntp/get";
-String sPropertyTopic = "/property/get";
 String sFunctionTopic = "/function/get";
-String sPropertyOnline = "/property-online/get";
-String sFunctionOnline = "/function-online/get";
 String sMonitorTopic = "/monitor/get";
 // Mqtt发布的主题
 String pInfoTopic = "/info/post";
 String pNtpTopic = "/ntp/post";
 String pPropertyTopic = "/property/post";
-String pFunctionTopic = "/function/post";
 String pMonitorTopic = "/monitor/post";
 String pEventTopic = "/event/post";
+String sOtaReplayTopic = "/http/upgrade/reply";
 
 /********************************** begin 可配置的项 **********************************/
 // wifi信息
-char *wifiSsid = (char*)"";
-char *wifiPwd = (char*)"";
-char *userId = (char*)"1";
+char *wifiSsid = (char *)"fastbee";
+char *wifiPwd = (char *)"fastbee";
+char *userId = (char *)"1";
 // 产品启用授权码，则授权码不能为空
-char *authCode = (char*)"";
+char *authCode = (char *)"";
 
 // 设备信息配置
-char *deviceNum = (char*)"D1FJTWOT3HIB";
-char *productId = (char*)"588";
-float firmwareVersion = 1.0;
+char *deviceNum = (char *)"DEVICE99999999";
+char *productId = (char *)"41";
+float firmwareVersion = 2.0;
 // 经度和纬度可选，如果产品使用设备定位，则必须传
 float latitude = 0;
 float longitude = 0;
 
 // Mqtt配置
-char *mqttHost = (char*)"fastbee.cn";
+char *mqttHost = (char *)"iot.fastbee.cn";
 int mqttPort = 1883;
-char *mqttUserName = (char*)"FastBee";
-char *mqttPwd = (char*)"P63653937TRQ8F27";
-char mqttSecret[17] = "KV52PPZ813EFCQD8";
+char *mqttUserName = (char *)"FastBee";
+char *mqttPwd = (char *)"P47T6OD5IPFWHUM6";
+char mqttSecret[17] = "KX3TSH4Q4OS835DO";
 
 // NTP地址（用于获取时间,修改为自己部署项目的接口地址）
 String ntpServer = "http://iot.fastbee.cn:8080/iot/tool/ntp?deviceSendTime=";
@@ -94,6 +91,9 @@ void saveConfig(config_type config) {
 
 // 加载配置
 void loadConfig() {
+  // 统一设置Mqtt消息主题前缀
+  prefix = "/" + (String)productId + "/" + (String)deviceNum;
+  
   config_type config;
   EEPROM.begin(240);
   printMsg("加载配置...");
@@ -130,8 +130,6 @@ void loadConfig() {
     authCode = (char *)malloc(32 * sizeof(char));
     strcpy(authCode, config.authCode);
   }
-  // 统一设置Mqtt消息主题前缀
-  prefix = "/" + (String)productId + "/" + (String)deviceNum;
 }
 
 // 清空配置

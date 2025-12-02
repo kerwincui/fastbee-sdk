@@ -12,6 +12,7 @@
  * 连接MQTT，加密认证
  */
 void connectMqtt() {
+  printMsg("Mqtt服务器地址："+(String)mqttHost);
   printMsg("连接Mqtt服务器...");
   mqttClient.setClient(wifiClient);
   mqttClient.setServer(mqttHost, mqttPort);
@@ -32,6 +33,7 @@ void connectMqtt() {
     subscribeTopic();
     // 发布设备信息,设备上电都需要发布一次
     publishInfo();
+    
   } else {
     printMsg("连接失败, rc=");
     Serial.print(mqttClient.state());

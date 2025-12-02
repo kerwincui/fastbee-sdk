@@ -23,7 +23,9 @@ void publishEvent(String msg);
 void publishMonitor(String msg);
 // 发布属性
 void publishProperty(String msg);
-// 发布功能
-void publishFunction(String msg);
+// 7.发布设备版本信息
+void publishVersion();
+// 8.发布设备版本信息
+void publishOtaProgress(String msg);
 
 #endif
