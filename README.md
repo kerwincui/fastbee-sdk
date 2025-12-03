@@ -1,8 +1,10 @@
-# FastBee SDK
+[![gitee投票](https://gitee.com/beecue/fastbee/raw/master/images/banner1.png)](https://gitee.com/activity/2025opensource?ident=IKKZS9)
 
 FastBee SDK 是一个面向物联网设备开发的开源开发工具包，支持多种硬件平台和通信协议，旨在帮助开发者快速构建物联网应用。
 
-## 项目结构
+---
+
+### 项目结构
 
 - **Arduino** - Arduino 相关示例（C++）
   - `Arduino-ESP32` - ESP32 开发示例
@@ -19,7 +21,9 @@ FastBee SDK 是一个面向物联网设备开发的开源开发工具包，支�
 
 - **合宙** - 合宙芯片开发示例（Lua 和 C）
 
-## 功能特性
+---
+
+### 功能特性
 
 - **多协议支持**：MQTT、HTTP、CoAP、Modbus、TCP 0x00
 - **OTA 升级**：支持远程固件更新
@@ -28,8 +32,8 @@ FastBee SDK 是一个面向物联网设备开发的开源开发工具包，支�
 - **设备管理**：支持设备认证、权限控制、日志管理等功能
 - **跨平台支持**：支持 Arduino、ESP-IDF、Raspberry Pi、合宙芯片等平台
 
-![](https://gitee.com/beecue/fastbee-sdk/raw/master/Arduino/FastBeeEsp32/device.png)
 
+![](https://gitee.com/beecue/fastbee-sdk/raw/master/Arduino/FastBeeEsp32/device.png)
 
 |空气检测仪|   物联网开发板 |  Air724开发板 |  智能开关| [查看更多>>](https://fastbee.cn/doc/device/)  |
 |  :----:  | :----------:  |:----------:  |:----------:  |:----------:  |
