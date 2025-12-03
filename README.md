@@ -13,6 +13,7 @@ FastBee SDK 是一个面向物联网设备开发的开源开发工具包，支�
   - `FastBeeBluetooth` - 蓝牙通信示例
   - `FastBeeGateway` - 网关功能实现
   - `FastbeeModbus` - Modbus 协议示例
+  - `FastBeeEsp32` - 整合示例，[FastBee-Arduino硬件开发框架](https://gitee.com/beecue/fastbee-sdk/tree/master/Arduino/FastBeeEsp32)
 
 - **ESP-IDF** - ESP-IDF 开发示例
   - `esp_fastbee_aliyun` - 阿里云物联网平台对接示例
