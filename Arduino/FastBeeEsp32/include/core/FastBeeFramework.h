@@ -9,6 +9,7 @@
 #include <ArduinoJson.h>
 
 // 子系统前置声明
+class ConfigStorage;
 class LoggerSystem;
 class NetworkManager;
 class WebConfigManager;
@@ -18,7 +19,6 @@ class HealthMonitor;
 class UserManager;
 class AuthManager;
 class ProtocolManager;
-class ConfigStorage;
 
 class FastBeeFramework {
 private:
