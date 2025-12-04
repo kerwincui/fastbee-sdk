@@ -8,9 +8,8 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include "../core/SystemConstants.h"
+#include <core/ConfigDefines.h>
 
-// 前向声明（减少头文件包含、避免循环依赖，编译更快）
-class LoggerSystem;
 
 /**
  * @brief WiFi工作模式枚举
@@ -56,24 +55,24 @@ struct WiFiConfig {
     uint8_t apMaxConnections = Network::DEFAULT_AP_MAX_CONNECTIONS;
     
     // STA模式配置
-    String staSSID = "";
-    String staPassword = "";
+    String staSSID = "CMCC-7mnN";
+    String staPassword = "eb66bcm9";
     IPConfigType ipConfigType = IPConfigType::DHCP;
     
     // 静态IP配置
-    String staticIP = "";
-    String gateway = "";
-    String subnet = "";
+    String staticIP = "192.168.1.200";
+    String gateway = "192.168.1.1";
+    String subnet = "255.255.255.0";
     String dns1 = "";
     String dns2 = "";
     
     // 高级配置
-    uint32_t connectTimeout = Network::WIFI_CONNECT_TIMEOUT;
-    uint32_t reconnectInterval = Network::WIFI_RECONNECT_INTERVAL;
-    uint8_t maxReconnectAttempts = Network::MAX_WIFI_RECONNECT_ATTEMPTS;
+    uint32_t connectTimeout = WIFI_CONNECT_TIMEOUT;
+    uint32_t reconnectInterval = WIFI_RECONNECT_INTERVAL;
+    uint8_t maxReconnectAttempts = MAX_WIFI_ATTEMPTS;
     
     // 自定义域名
-    String customDomain = Network::CUSTOM_DOMAIN;
+    String customDomain = CUSTOM_DOMAIN;
     bool enableMDNS = true;
     bool enableDNS = true;
 };
@@ -123,7 +122,6 @@ private:
     // 网络服务
     DNSServer dnsServer;
     WebServer* webServer;
-    LoggerSystem* logger;
     
     // 连接管理
     unsigned long lastReconnectAttempt;
@@ -234,9 +232,8 @@ public:
     /**
      * @brief 构造函数
      * @param webServerPtr Web服务器指针
-     * @param loggerPtr 日志系统指针
      */
-    NetworkManager(WebServer* webServerPtr = nullptr, LoggerSystem* loggerPtr = nullptr);
+    NetworkManager(WebServer* webServerPtr = nullptr);
     
     /**
      * @brief 析构函数

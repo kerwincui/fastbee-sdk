@@ -70,10 +70,15 @@ bool FastBeeFramework::initialize() {
     LOG_INFO("Logger system initialized");
 
     
-    
     // 初始化各个子系统
     if (!network->initialize()) {
         LOG_ERROR("Failed to initialize network");
+        return false;
+    }
+
+    // 初始化认证管理器
+    if (!authManager->initialize()) {
+        LOG_ERROR("Failed to initialize auth manager!");
         return false;
     }
     
@@ -101,12 +106,6 @@ bool FastBeeFramework::initialize() {
         LOG_ERROR("Failed to initialize user manager");
         return false;
     }
-
-    // 初始化认证管理器
-    if (!authManager->initialize()) {
-        LOG_ERROR("Failed to initialize auth manager!");
-        return false;
-    }
     
     if (!protocolManager->initialize()) {
         LOG_ERROR("Failed to initialize protocol manager");
@@ -126,7 +125,6 @@ bool FastBeeFramework::initialize() {
     
     systemInitialized = true;
     LOG_INFO("FastBee IoT Platform initialized successfully");
-    LOG_INFO("Copyright © FastBee IoT Platform");
     
     return true;
 }

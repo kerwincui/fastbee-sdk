@@ -8,10 +8,10 @@
 #include "network/NetworkManager.h"
 #include "systems/LoggerSystem.h"
 #include <ESPmDNS.h>
+#include <core/ConfigDefines.h>
 
-NetworkManager::NetworkManager(WebServer* webServerPtr, LoggerSystem* loggerPtr) 
+NetworkManager::NetworkManager(WebServer* webServerPtr) 
     : webServer(webServerPtr),
-      logger(loggerPtr),
       lastReconnectAttempt(0),
       lastStatusUpdate(0),
       autoReconnectEnabled(true),
@@ -35,14 +35,14 @@ bool NetworkManager::initialize() {
     }
 
     // 初始化Preferences
-    if (!preferences.begin("network", false)) {
-        if (logger) logger->error("NetworkManager", "Failed to initialize preferences");
+    if (!preferences.begin(PREFERENCES_NETWORK, false)) {
+        LOG_ERROR("NetworkManager: Failed to initialize preferences");
         return false;
     }
 
     // 加载网络配置
     if (!loadNetworkConfig()) {
-        if (logger) logger->warning("NetworkManager", "Using default network configuration");
+        LOG_ERROR("NetworkManager: Using default network configuration");
     }
 
     // 设置WiFi事件回调
@@ -66,16 +66,16 @@ bool NetworkManager::initialize() {
 
     if (success) {
         isInitialized = true;
-        if (logger) logger->info("NetworkManager", "Network manager initialized successfully");
+        LOG_INFO("NetworkManager: Network manager initialized successfully");
     } else {
-        if (logger) logger->error("NetworkManager", "Network manager initialization failed");
+        LOG_INFO("NetworkManager: Network manager initialization failed");
     }
 
     return success;
 }
 
 void NetworkManager::disconnect() {
-    if (logger) logger->info("NetworkManager", "Disconnecting all network connections...");
+    LOG_INFO("NetworkManager: Disconnecting all network connections...");
     
     // 停止所有网络服务
     stopDNSServer();
@@ -98,7 +98,7 @@ void NetworkManager::disconnect() {
     statusInfo.ssid = "";
     statusInfo.internetAvailable = false;
     
-    if (logger) logger->info("NetworkManager", "All network connections disconnected");
+    LOG_INFO("NetworkManager: All network connections disconnected");
 }
 
 void NetworkManager::update() {
@@ -134,7 +134,7 @@ bool NetworkManager::initializeFileSystem() {
 
 bool NetworkManager::loadNetworkConfig() {
     if (!preferences.isKey("initialized")) {
-        if (logger) logger->info("NetworkManager", "No saved network config found, using defaults");
+        LOG_INFO("NetworkManager: No saved network config found, using defaults");
         return false;
     }
 
@@ -163,19 +163,19 @@ bool NetworkManager::loadNetworkConfig() {
         wifiConfig.dns2 = preferences.getString("dns2", "");
 
         // 高级配置
-        wifiConfig.connectTimeout = preferences.getULong("connect_timeout", Network::WIFI_CONNECT_TIMEOUT);
-        wifiConfig.reconnectInterval = preferences.getULong("reconnect_interval", Network::WIFI_RECONNECT_INTERVAL);
-        wifiConfig.maxReconnectAttempts = preferences.getUChar("max_reconnect", Network::MAX_WIFI_RECONNECT_ATTEMPTS);
+        wifiConfig.connectTimeout = preferences.getULong("connect_timeout", WIFI_CONNECT_TIMEOUT);
+        wifiConfig.reconnectInterval = preferences.getULong("reconnect_interval", WIFI_RECONNECT_INTERVAL);
+        wifiConfig.maxReconnectAttempts = preferences.getUChar("max_reconnect", MAX_WIFI_ATTEMPTS);
 
         // 域名配置
-        wifiConfig.customDomain = preferences.getString("custom_domain", Network::CUSTOM_DOMAIN);
+        wifiConfig.customDomain = preferences.getString("custom_domain", CUSTOM_DOMAIN);
         wifiConfig.enableMDNS = preferences.getBool("enable_mdns", true);
         wifiConfig.enableDNS = preferences.getBool("enable_dns", true);
 
-        if (logger) logger->info("NetworkManager", "Network configuration loaded successfully");
+        LOG_INFO("NetworkManager: Network configuration loaded successfully");
         return true;
     } catch (...) {
-        if (logger) logger->error("NetworkManager", "Failed to load network configuration");
+        LOG_ERROR("NetworkManager: Failed to load network configuration");
         return false;
     }
 }
@@ -217,10 +217,10 @@ bool NetworkManager::saveNetworkConfig() {
 
         preferences.putBool("initialized", true);
 
-        if (logger) logger->info("NetworkManager", "Network configuration saved successfully");
+        LOG_INFO("NetworkManager: Network configuration saved successfully");
         return true;
     } catch (...) {
-        if (logger) logger->error("NetworkManager", "Failed to save network configuration");
+        LOG_ERROR("NetworkManager: Failed to save network configuration");
         return false;
     }
 }
@@ -233,7 +233,7 @@ bool NetworkManager::startAPMode() {
 
     // 设置WiFi模式
     if (!WiFi.mode(WIFI_AP_STA)) {
-        if (logger) logger->error("NetworkManager", "Failed to set WiFi mode to AP_STA");
+        LOG_ERROR("NetworkManager: Failed to set WiFi mode to AP_STA");
         return false;
     }
 
@@ -251,7 +251,7 @@ bool NetworkManager::startAPMode() {
     if (!WiFi.softAP(apSSID.c_str(), wifiConfig.apPassword.c_str(), 
                      wifiConfig.apChannel, wifiConfig.apHidden, 
                      wifiConfig.apMaxConnections)) {
-        if (logger) logger->error("NetworkManager", "Failed to start AP mode");
+        LOG_ERROR("NetworkManager: Failed to start AP mode");
         return false;
     }
 
@@ -261,7 +261,7 @@ bool NetworkManager::startAPMode() {
     IPAddress apSubnet(255, 255, 255, 0);
     
     if (!WiFi.softAPConfig(apIP, apGateway, apSubnet)) {
-        if (logger) logger->warning("NetworkManager", "Failed to configure AP network");
+        LOG_WARNING("NetworkManager: Failed to configure AP network");
     }
 
     // 启动DNS服务器（如果启用）
@@ -277,10 +277,8 @@ bool NetworkManager::startAPMode() {
     statusInfo.status = NetworkStatus::AP_MODE;
     statusInfo.apIPAddress = WiFi.softAPIP().toString();
 
-    if (logger) {
-        logger->info("NetworkManager", "AP mode started: " + apSSID);
-        logger->info("NetworkManager", "AP IP: " + statusInfo.apIPAddress);
-    }
+    LOG_INFO("NetworkManager: AP mode started: " + apSSID);
+    LOG_INFO("NetworkManager: AP IP: " + statusInfo.apIPAddress);
 
     triggerEvent(NetworkStatus::AP_MODE, "AP mode started successfully");
     return true;
@@ -290,13 +288,13 @@ void NetworkManager::stopAPMode() {
     if (WiFi.getMode() & WIFI_AP) {
         WiFi.softAPdisconnect(true);
         stopDNSServer();
-        if (logger) logger->info("NetworkManager", "AP mode stopped");
+        LOG_INFO("NetworkManager: AP mode stopped");
     }
 }
 
 bool NetworkManager::connectToWiFi() {
     if (wifiConfig.staSSID.isEmpty()) {
-        if (logger) logger->warning("NetworkManager", "No STA SSID configured");
+        LOG_INFO("NetworkManager: No STA SSID configured");
         return false;
     }
 
@@ -306,7 +304,7 @@ bool NetworkManager::connectToWiFi() {
     // 配置静态IP（如果需要）
     if (wifiConfig.ipConfigType == IPConfigType::STATIC) {
         if (!configureStaticIP()) {
-            if (logger) logger->warning("NetworkManager", "Static IP configuration failed, falling back to DHCP");
+            LOG_WARNING("NetworkManager: Static IP configuration failed, falling back to DHCP");
         }
     }
 
@@ -320,7 +318,7 @@ bool NetworkManager::connectToWiFi() {
     while (WiFi.status() != WL_CONNECTED && 
            millis() - startTime < wifiConfig.connectTimeout) {
         delay(500);
-        if (logger) logger->debug("NetworkManager", "Connecting to WiFi...");
+        LOG_DEBUG("NetworkManager: Connecting to WiFi...");
     }
 
     if (WiFi.status() == WL_CONNECTED) {
@@ -334,13 +332,13 @@ bool NetworkManager::connectToWiFi() {
         }
 
         String message = "WiFi connected: " + WiFi.localIP().toString();
-        if (logger) logger->info("NetworkManager", message);
+        LOG_INFO("NetworkManager: "+ message);
         triggerEvent(NetworkStatus::CONNECTED, message);
         return true;
     } else {
         statusInfo.status = NetworkStatus::CONNECTION_FAILED;
         String message = "Failed to connect to WiFi: " + wifiConfig.staSSID;
-        if (logger) logger->error("NetworkManager", message);
+        LOG_INFO("NetworkManager: "+ message);
         triggerEvent(NetworkStatus::CONNECTION_FAILED, message);
         return false;
     }
@@ -350,18 +348,18 @@ void NetworkManager::disconnectWiFi() {
     WiFi.disconnect(true);
     statusInfo.status = NetworkStatus::DISCONNECTED;
     stopMDNS();
-    if (logger) logger->info("NetworkManager", "WiFi disconnected");
+    LOG_INFO("NetworkManager: WiFi disconnected");
     triggerEvent(NetworkStatus::DISCONNECTED, "WiFi disconnected");
 }
 
 bool NetworkManager::configureStaticIP() {
     if (wifiConfig.staticIP.isEmpty() || wifiConfig.gateway.isEmpty() || wifiConfig.subnet.isEmpty()) {
-        if (logger) logger->warning("NetworkManager", "Incomplete static IP configuration");
+        LOG_WARNING("NetworkManager: Incomplete static IP configuration");
         return false;
     }
 
     if (!isValidIP(wifiConfig.staticIP) || !isValidIP(wifiConfig.gateway) || !isValidSubnet(wifiConfig.subnet)) {
-        if (logger) logger->warning("NetworkManager", "Invalid static IP configuration");
+        LOG_WARNING("NetworkManager: Invalid static IP configuration");
         return false;
     }
 
@@ -370,7 +368,7 @@ bool NetworkManager::configureStaticIP() {
     if (!staticIP.fromString(wifiConfig.staticIP) ||
         !gateway.fromString(wifiConfig.gateway) ||
         !subnet.fromString(wifiConfig.subnet)) {
-        if (logger) logger->warning("NetworkManager", "Failed to parse static IP configuration");
+        LOG_WARNING("NetworkManager: Failed to parse static IP configuration");
         return false;
     }
 
@@ -385,7 +383,7 @@ bool NetworkManager::configureStaticIP() {
         WiFi.config(staticIP, gateway, subnet);
     }
 
-    if (logger) logger->info("NetworkManager", "Static IP configured: " + wifiConfig.staticIP);
+    LOG_INFO("NetworkManager: Static IP configured: " + wifiConfig.staticIP);
     return true;
 }
 
@@ -402,7 +400,7 @@ bool NetworkManager::startMDNS() {
     hostname.toLowerCase();
 
     if (!MDNS.begin(hostname.c_str())) {
-        if (logger) logger->error("NetworkManager", "Failed to start mDNS");
+        LOG_ERROR("NetworkManager: Failed to start mDNS");
         return false;
     }
 
@@ -412,7 +410,7 @@ bool NetworkManager::startMDNS() {
     }
 
     mdnsStarted = true;
-    if (logger) logger->info("NetworkManager", "mDNS started: " + hostname + ".local");
+    LOG_INFO("NetworkManager: mDNS started: " + hostname + ".local");
     return true;
 }
 
@@ -420,7 +418,7 @@ void NetworkManager::stopMDNS() {
     if (mdnsStarted) {
         MDNS.end();
         mdnsStarted = false;
-        if (logger) logger->info("NetworkManager", "mDNS stopped");
+        LOG_INFO("NetworkManager: mDNS stopped");
     }
 }
 
@@ -431,12 +429,12 @@ bool NetworkManager::startDNSServer() {
 
     dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
     if (!dnsServer.start(53, "*", WiFi.softAPIP())) {
-        if (logger) logger->error("NetworkManager", "Failed to start DNS server");
+        LOG_ERROR("NetworkManager: Failed to start DNS server");
         return false;
     }
 
     dnsServerStarted = true;
-    if (logger) logger->info("NetworkManager", "DNS server started");
+    LOG_INFO("NetworkManager: DNS server started");
     return true;
 }
 
@@ -444,37 +442,35 @@ void NetworkManager::stopDNSServer() {
     if (dnsServerStarted) {
         dnsServer.stop();
         dnsServerStarted = false;
-        if (logger) logger->info("NetworkManager", "DNS server stopped");
+        LOG_INFO("NetworkManager: DNS server stopped");
     }
 }
 
 void NetworkManager::handleWiFiEvent(WiFiEvent_t event) {
     switch (event) {
         case ARDUINO_EVENT_WIFI_STA_CONNECTED:
-            if (logger) logger->info("NetworkManager", "WiFi STA connected");
+            LOG_INFO("NetworkManager: WiFi STA connected");
             break;
             
         case ARDUINO_EVENT_WIFI_STA_GOT_IP:
             statusInfo.ipAddress = WiFi.localIP().toString();
-            if (logger) {
-                logger->info("NetworkManager", "Got IP: " + statusInfo.ipAddress);
-            }
+            LOG_INFO("NetworkManager: Got IP: " + statusInfo.ipAddress);
             break;
             
         case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
             statusInfo.status = NetworkStatus::DISCONNECTED;
-            if (logger) logger->warning("NetworkManager", "WiFi STA disconnected");
+            LOG_WARNING("NetworkManager: WiFi STA disconnected");
             triggerEvent(NetworkStatus::DISCONNECTED, "WiFi disconnected");
             break;
             
         case ARDUINO_EVENT_WIFI_AP_STACONNECTED:
             statusInfo.apClientCount = WiFi.softAPgetStationNum();
-            if (logger) logger->info("NetworkManager", "Client connected to AP");
+            LOG_INFO("NetworkManager: Client connected to AP");
             break;
             
         case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
             statusInfo.apClientCount = WiFi.softAPgetStationNum();
-            if (logger) logger->info("NetworkManager", "Client disconnected from AP");
+            LOG_INFO("NetworkManager: Client disconnected from AP");
             break;
             
         default:
@@ -507,7 +503,7 @@ void NetworkManager::updateStatusInfo() {
 
 void NetworkManager::attemptReconnect() {
     if (statusInfo.reconnectAttempts >= wifiConfig.maxReconnectAttempts) {
-        if (logger) logger->error("NetworkManager", "Max reconnect attempts reached");
+        LOG_ERROR("NetworkManager: Max reconnect attempts reached");
         autoReconnectEnabled = false;
         return;
     }
@@ -515,12 +511,8 @@ void NetworkManager::attemptReconnect() {
     lastReconnectAttempt = millis();
     statusInfo.reconnectAttempts++;
     
-    if (logger) {
-        logger->info("NetworkManager", 
-                    "Reconnection attempt " + String(statusInfo.reconnectAttempts) + 
-                    "/" + String(wifiConfig.maxReconnectAttempts));
-    }
-    
+    LOG_INFO("NetworkManager: Reconnection attempt " + String(statusInfo.reconnectAttempts) + 
+                    "/" + String(wifiConfig.maxReconnectAttempts));    
     connectToWiFi();
 }
 
@@ -597,7 +589,7 @@ String NetworkManager::scanNetworks() {
 
 bool NetworkManager::connectToNetwork(const String& ssid, const String& password) {
     if (ssid.isEmpty()) {
-        if (logger) logger->error("NetworkManager", "SSID cannot be empty");
+        LOG_INFO("NetworkManager: SSID cannot be empty");
         return false;
     }
     
@@ -634,9 +626,7 @@ void NetworkManager::setDisconnectionCallback(NetworkEventCallback callback) {
 
 void NetworkManager::setAutoReconnect(bool enabled) {
     autoReconnectEnabled = enabled;
-    if (logger) {
-        logger->info("NetworkManager", "Auto reconnect: " + String(enabled ? "enabled" : "disabled"));
-    }
+    LOG_INFO("NetworkManager: Auto reconnect: " + String(enabled ? "enabled" : "disabled"));
 }
 
 String NetworkManager::getConfigJSON() {
@@ -685,7 +675,7 @@ bool NetworkManager::updateConfigFromJSON(const String& jsonConfig) {
     DeserializationError error = deserializeJson(doc, jsonConfig);
     
     if (error) {
-        if (logger) logger->error("NetworkManager", "Failed to parse JSON configuration");
+        LOG_ERROR("NetworkManager: Failed to parse JSON configuration");
         return false;
     }
     
@@ -726,7 +716,7 @@ bool NetworkManager::resetToDefaults() {
     wifiConfig = WiFiConfig();
     preferences.clear();
     
-    if (logger) logger->info("NetworkManager", "Network configuration reset to defaults");
+    LOG_INFO("NetworkManager: Network configuration reset to defaults");
     return restartNetwork();
 }
 

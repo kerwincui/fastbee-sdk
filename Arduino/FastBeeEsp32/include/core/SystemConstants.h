@@ -58,22 +58,7 @@ namespace Network {
     constexpr const char* DEFAULT_AP_PASSWORD = "fastbee123";
     constexpr uint8_t DEFAULT_AP_CHANNEL = 1;
     constexpr uint8_t DEFAULT_AP_MAX_CONNECTIONS = 4;
-    constexpr bool DEFAULT_AP_HIDDEN = false;
-    
-    // Web服务器配置
-    constexpr uint16_t WEB_SERVER_PORT = 80;
-    constexpr uint16_t WEB_SOCKET_PORT = 81;
-    constexpr uint16_t WEB_UPLOAD_BUFFER_SIZE = 4096;
-    constexpr uint32_t WEB_SESSION_TIMEOUT = 3600000; // 1小时 (毫秒)
-    
-    // DNS配置
-    constexpr const char* MDNS_HOSTNAME = "fastbee";
-    constexpr const char* CUSTOM_DOMAIN = "fastbee.local";
-    
-    // 网络超时配置
-    constexpr uint32_t WIFI_CONNECT_TIMEOUT = 30000;    // 30秒
-    constexpr uint32_t WIFI_RECONNECT_INTERVAL = 10000; // 10秒
-    constexpr uint8_t MAX_WIFI_RECONNECT_ATTEMPTS = 5;
+    constexpr bool DEFAULT_AP_HIDDEN = false;    
     
     // MQTT配置
     constexpr const char* DEFAULT_MQTT_SERVER = "mqtt.broker.com";

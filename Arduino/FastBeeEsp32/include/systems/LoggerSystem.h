@@ -82,4 +82,4 @@ private:
 #define LOG_DEBUG(msg) LOGGER.debug(msg, __FILE__)
 #define LOG_VERBOSE(msg) LOGGER.verbose(msg, __FILE__)
 
-#endif // LOGGER_SYSTEM_H
+#endif 

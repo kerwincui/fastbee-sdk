@@ -13,7 +13,7 @@ LoggerSystem::LoggerSystem() {
     currentLevel = LOG_INFO;
     outputStream = &Serial;
     serialEnabled = true;
-    fileLoggingEnabled = false;
+    fileLoggingEnabled = true;
     initialized = false;
 }
 
@@ -31,19 +31,6 @@ bool LoggerSystem::initialize() {
             delay(10);
         }
         #endif
-    }
-    
-    // 初始化文件系统
-    if (fileLoggingEnabled) {
-        if (!LittleFS.begin()) {
-            error("Failed to initialize LittleFS", "Logger");
-            fileLoggingEnabled = false;
-        } else {
-            // 检查日志目录
-            if (!LittleFS.exists("/logs")) {
-                LittleFS.mkdir("/logs");
-            }
-        }
     }
     
     initialized = true;
