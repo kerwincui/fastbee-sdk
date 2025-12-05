@@ -172,7 +172,7 @@ void WebConfigManager::handleRoot() {
     }
     
     // 从LittleFS加载dashboard页面
-    if (!serveFile("/dashboard.html")) {
+    if (!serveFile("/www/index.html")) {
         // 如果文件不存在，发送默认页面
         server.send(200, "text/html", 
             "<h1>FastBee Dashboard</h1><p>Dashboard page not found in LittleFS</p>");
@@ -202,7 +202,7 @@ void WebConfigManager::handleLogin() {
         }
     } else {
         // GET请求 - 显示登录页面
-        String loginPage = readHTMLFile("/login.html");
+        String loginPage = readHTMLFile("/www/index.html");
         if (!loginPage.isEmpty()) {
             loginPage.replace("{{error}}", "");
             server.send(200, "text/html", loginPage);

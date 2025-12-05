@@ -9,7 +9,7 @@
 
 // DNS配置
 #define MDNS_HOSTNAME "fastbee"
-#define CUSTOM_DOMAIN "fastbee.local"
+#define CUSTOM_DOMAIN "fastbee"
 
 // 网络配置
 #define WIFI_CONNECT_TIMEOUT 30000

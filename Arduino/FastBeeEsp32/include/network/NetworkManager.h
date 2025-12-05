@@ -44,7 +44,7 @@ enum class NetworkStatus {
  */
 struct WiFiConfig {
     // 基本配置
-    WiFiMode mode = WiFiMode::AP_STA;
+    WiFiMode mode = WiFiMode::STA_ONLY;
     String deviceName = SystemInfo::DEFAULT_DEVICE_NAME;
     
     // AP模式配置

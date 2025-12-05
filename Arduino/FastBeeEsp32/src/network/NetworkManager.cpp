@@ -8,7 +8,6 @@
 #include "network/NetworkManager.h"
 #include "systems/LoggerSystem.h"
 #include <ESPmDNS.h>
-#include <core/ConfigDefines.h>
 
 NetworkManager::NetworkManager(WebServer* webServerPtr) 
     : webServer(webServerPtr),

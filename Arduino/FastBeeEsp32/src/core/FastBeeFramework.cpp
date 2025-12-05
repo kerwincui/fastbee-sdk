@@ -23,8 +23,8 @@ FastBeeFramework::FastBeeFramework() {
     lastHealthCheck = 0;
     
     // 初始化子系统指针
-    network = new NetworkManager();
     webConfig = new WebConfigManager();
+    network = new NetworkManager(webConfig->getWebServer());
     ota = new OTAManager(webConfig->getWebServer());
     taskManager = new TaskManager();
     healthMonitor = new HealthMonitor();
@@ -76,14 +76,14 @@ bool FastBeeFramework::initialize() {
         return false;
     }
 
+    if (!webConfig->initialize()) {
+        LOG_ERROR("Failed to initialize web config");
+        return false;
+    }
+
     // 初始化认证管理器
     if (!authManager->initialize()) {
         LOG_ERROR("Failed to initialize auth manager!");
-        return false;
-    }
-    
-    if (!webConfig->initialize()) {
-        LOG_ERROR("Failed to initialize web config");
         return false;
     }
     
