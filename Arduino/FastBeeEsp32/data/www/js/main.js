@@ -1,384 +1,377 @@
-// 主JavaScript文件 - FastBee物联网平台
+// axios全局配置
+axios.defaults.baseURL = 'http://fastbee.local';
+axios.defaults.timeout = 3000; // 5秒超时
+axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
-class FastBeeApp {
-    constructor() {
-        this.currentPage = 'dashboard';
-        this.user = null;
-        this.init();
+// 如果需要，可以设置每次请求默认携带的参数或认证信息
+// axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+ // 1. 配置请求拦截器[citation:1]
+axios.interceptors.request.use(
+    function (config) {
+        // 发送请求前可修改配置，如添加统一请求头[citation:2]
+        console.log('请求即将发送:', config.url);
+        config.headers['X-Requested-With'] = 'XMLHttpRequest';
+        // 示例：添加认证令牌（需自行实现获取逻辑）
+        // const token = localStorage.getItem('auth_token');
+        // if (token) config.headers.Authorization = `Bearer ${token}`;
+        const cookie = localStorage.getItem('Cookie');
+        if (cookie) config.headers.Authorization = `${cookie}`;
+        return config; // 必须返回配置对象[citation:2]
+    },
+    function (error) {
+        // 处理请求错误（如配置无效）
+        return Promise.reject(error);
     }
+);
 
-    // 初始化应用
-    init() {
-        this.checkAuthentication();
-        this.setupEventListeners();
-        this.loadUserInfo();
-        this.setupRouter();
-    }
-
-    // 检查认证状态
-    checkAuthentication() {
-        if (!isAuthenticated()) {
-            window.location.href = 'login.html';
-            return;
+// 2. 配置响应拦截器[citation:1]
+axios.interceptors.response.use(
+    function (response) {
+        // 对2xx范围内的响应状态码进行处理[citation:5]
+        console.log('收到响应:', response.status);
+        // 可以统一处理响应数据格式，例如直接返回data部分[citation:2]
+        return response.data;
+    },
+    function (error) {
+        // 处理2xx范围外的响应错误[citation:5]
+        if (error.response) {
+            // 服务器有响应但状态码错误
+            console.error('请求失败，状态码:', error.response.status);
+            // 可根据状态码进行统一处理，如401跳转登录[citation:4]
+        } else if (error.request) {
+            // 请求已发出但无响应（网络问题）
+            console.error('网络错误，无服务器响应');
+        } else {
+            // 请求配置出错
+            console.error('请求配置错误:', error.message);
         }
+        return Promise.reject(error); // 将错误继续抛出，以便在具体请求的catch中处理[citation:2]
     }
+);
 
-    // 设置事件监听器
-    setupEventListeners() {
-        // 菜单切换
-        document.getElementById('menu-toggle').addEventListener('click', () => {
-            this.toggleSidebar();
-        });
+// 系统状态
+const systemState = {
+    isAuthenticated: false,
+    currentUser: null,
+    currentSession: null,
+    activePage: 'dashboard'
+};
 
-        // 点击遮罩层关闭侧边栏
-        document.getElementById('overlay').addEventListener('click', () => {
-            this.closeSidebar();
-        });
-
-        // 退出登录
-        document.getElementById('logout-btn').addEventListener('click', () => {
-            this.logout();
-        });
-
-        // 导航链接点击
-        document.querySelectorAll('.nav-link').forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                const page = link.getAttribute('data-page');
-                this.navigateTo(page);
-                this.closeSidebar(); // 移动端点击后关闭侧边栏
-            });
-        });
-
-        // 键盘快捷键
-        document.addEventListener('keydown', (e) => {
-            // ESC键关闭侧边栏
-            if (e.key === 'Escape') {
-                this.closeSidebar();
-            }
+// 登录功能
+document.getElementById('login-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    // const rememberMe = document.getElementById('remember-me').checked;
+    
+    // 简单验证
+    if (!username || !password) {
+        showNotification('请输入用户名和密码', 'error');
+        return;
+    }
+    
+    // 显示加载状态
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 登录中...';
+    submitBtn.disabled = true;
+    
+    // 登录请求
+    axios.post('/login', new URLSearchParams({
+        username: username,
+        password: password
+    })
+    ).then(response => {
+        console.log('登录成功', response);
+        if(response.status==1){
+            // 认证成功
+            systemState.isAuthenticated = true;
+            systemState.currentUser = {
+                username: 'admin',
+                role: 'ADMIN',
+                email: 'admin@example.com'
+            };
             
-            // Ctrl+K 打开搜索（未来功能）
-            if (e.ctrlKey && e.key === 'k') {
-                e.preventDefault();
-                // 打开搜索功能
-            }
-        });
-
-        // 窗口大小变化
-        window.addEventListener('resize', () => {
-            this.handleResize();
-        });
-    }
-
-    // 切换侧边栏
-    toggleSidebar() {
-        const sidebar = document.getElementById('sidebar');
-        const overlay = document.getElementById('overlay');
-        
-        sidebar.classList.toggle('open');
-        overlay.classList.toggle('open');
-    }
-
-    // 关闭侧边栏
-    closeSidebar() {
-        const sidebar = document.getElementById('sidebar');
-        const overlay = document.getElementById('overlay');
-        
-        sidebar.classList.remove('open');
-        overlay.classList.remove('open');
-    }
-
-    // 处理窗口大小变化
-    handleResize() {
-        if (window.innerWidth >= 1024) {
-            this.closeSidebar();
-        }
-    }
-
-    // 导航到指定页面
-    navigateTo(page) {
-        if (this.currentPage === page) return;
-
-        // 更新导航状态
-        this.updateNavState(page);
-        
-        // 更新URL哈希
-        window.location.hash = page;
-        
-        // 加载页面内容
-        this.loadPageContent(page);
-        
-        this.currentPage = page;
-    }
-
-    // 更新导航状态
-    updateNavState(page) {
-        // 移除所有活动状态
-        document.querySelectorAll('.nav-link').forEach(link => {
-            link.classList.remove('active');
-        });
-
-        // 添加当前活动状态
-        const activeLink = document.querySelector(`[data-page="${page}"]`);
-        if (activeLink) {
-            activeLink.classList.add('active');
-        }
-
-        // 更新面包屑
-        this.updateBreadcrumb(page);
-    }
-
-    // 更新面包屑
-    updateBreadcrumb(page) {
-        const breadcrumb = document.getElementById('breadcrumb');
-        const pageTitles = {
-            'dashboard': '仪表盘',
-            'monitor': '设备监测',
-            'system': '系统配置',
-            'network': '网络配置',
-            'users': '用户管理',
-            'protocols': '协议管理',
-            'ota': 'OTA升级'
-        };
-
-        breadcrumb.innerHTML = `
-            <div class="breadcrumb-item">
-                <a href="#dashboard">首页</a>
-            </div>
-            <div class="breadcrumb-item active">${pageTitles[page] || page}</div>
-        `;
-    }
-
-    // 加载页面内容
-    async loadPageContent(page) {
-        const contentArea = document.getElementById('page-content');
-        
-        // 显示加载状态
-        contentArea.innerHTML = `
-            <div class="loading-container">
-                <div class="loading loading-lg"></div>
-                <p>正在加载...</p>
-            </div>
-        `;
-
-        try {
-            // 动态加载页面内容
-            const response = await fetch(`${page}.html`);
-            if (!response.ok) throw new Error('页面加载失败');
+            // 保存登录状态
+            // if (rememberMe) {
+            //     localStorage.setItem('rememberMe', 'true');
+            //     localStorage.setItem('username', username);
+            //     localStorage.setItem('password', password);
+            // } else {
+            //     localStorage.removeItem('rememberMe');
+            //     localStorage.removeItem('username');
+            //     localStorage.removeItem('password');
+            // }
             
-            const html = await response.text();
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(html, 'text/html');
-            const pageContent = doc.querySelector('.page-content') || doc.body;
-            
-            // 更新页面内容
-            contentArea.innerHTML = pageContent.innerHTML;
-            contentArea.classList.add('fade-in');
-            
-            // 初始化页面特定的JavaScript
-            this.initPageScripts(page);
-            
-        } catch (error) {
-            console.error('加载页面失败:', error);
-            contentArea.innerHTML = `
-                <div class="error-state">
-                    <h3>页面加载失败</h3>
-                    <p>无法加载请求的页面，请检查网络连接或刷新页面重试。</p>
-                    <button class="btn btn-primary" onclick="location.reload()">刷新页面</button>
-                </div>
-            `;
+            // 保存会话
+            sessionStorage.setItem('userRole', 'ADMIN');
+
+            document.getElementById('login-page').style.display = 'none';
+            document.getElementById('app').style.display = 'flex';
+
+            showNotification(response.msg,"error");
+        }else{
+            showNotification(response.msg , "error");
         }
-    }
+        
+    }).catch(error=>{
+        showNotification("登录发生错误" , "error");
+    }).finally(function(){
+        // 恢复按钮状态
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+    });
 
-    // 初始化页面特定的脚本
-    initPageScripts(page) {
-        // 这里可以根据页面名称初始化特定的功能
-        switch (page) {
-            case 'dashboard':
-                this.initDashboard();
-                break;
-            case 'system':
-                this.initSystemConfig();
-                break;
-            case 'network':
-                this.initNetworkConfig();
-                break;
-            case 'users':
-                this.initUserManagement();
-                break;
-            // 其他页面的初始化...
-        }
-    }
-
-    // 设置路由
-    setupRouter() {
-        // 监听哈希变化
-        window.addEventListener('hashchange', () => {
-            const page = window.location.hash.substring(1) || 'dashboard';
-            this.navigateTo(page);
-        });
-
-        // 初始路由
-        const initialPage = window.location.hash.substring(1) || 'dashboard';
-        this.navigateTo(initialPage);
-    }
-
-    // 加载用户信息
-    async loadUserInfo() {
-        try {
-            const userInfo = await getUserInfo();
-            this.user = userInfo;
-            this.updateUserDisplay(userInfo);
-        } catch (error) {
-            console.error('加载用户信息失败:', error);
-        }
-    }
-
-    // 更新用户信息显示
-    updateUserDisplay(userInfo) {
-        const avatar = document.getElementById('user-avatar');
-        const userName = document.getElementById('user-name');
-        const userRole = document.getElementById('user-role');
-
-        if (avatar) {
-            avatar.textContent = userInfo.name ? userInfo.name.charAt(0).toUpperCase() : 'U';
-        }
-        if (userName) {
-            userName.textContent = userInfo.name || '用户';
-        }
-        if (userRole) {
-            userRole.textContent = userInfo.role || '普通用户';
-        }
-    }
-
-    // 退出登录
-    logout() {
-        if (confirm('确定要退出登录吗？')) {
-            performLogout();
-            window.location.href = 'login.html';
-        }
-    }
-
-    // 仪表盘初始化
-    initDashboard() {
-        // 初始化仪表盘图表和数据
-        console.log('初始化仪表盘');
-        // 这里可以添加图表初始化、数据加载等
-    }
-
-    // 系统配置初始化
-    initSystemConfig() {
-        // 初始化系统配置页面
-        console.log('初始化系统配置');
-    }
-
-    // 网络配置初始化
-    initNetworkConfig() {
-        // 初始化网络配置页面
-        console.log('初始化网络配置');
-    }
-
-    // 用户管理初始化
-    initUserManagement() {
-        // 初始化用户管理页面
-        console.log('初始化用户管理');
-    }
-}
-
-// 页面加载完成后初始化应用
-document.addEventListener('DOMContentLoaded', function() {
-    window.fastBeeApp = new FastBeeApp();
 });
 
-// 全局函数 - 显示通知
-function showNotification(message, type = 'info', duration = 5000) {
+
+// 菜单切换功能
+const menuItems = document.querySelectorAll('.menu-item');
+const pages = document.querySelectorAll('.page');
+const pageTitle = document.querySelector('.page-title');
+
+menuItems.forEach(item => {
+    item.addEventListener('click', function() {
+        // 更新菜单激活状态
+        menuItems.forEach(mi => mi.classList.remove('active'));
+        this.classList.add('active');
+        
+        // 显示对应页面
+        const pageId = this.getAttribute('data-page');
+        pages.forEach(page => {
+            page.classList.remove('active');
+            if (page.id === pageId) {
+                page.classList.add('active');
+            }
+        });
+        
+        // 更新页面标题
+        pageTitle.textContent = this.querySelector('span').textContent;
+    });
+});
+
+// 退出登录功能
+document.getElementById('logout-btn').addEventListener('click', function() {
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login-page').style.display = 'flex';
+    document.getElementById('login-form').reset();
+});
+
+// 修改密码功能
+const changePasswordBtn = document.getElementById('change-password-btn');
+const changePasswordModal = document.getElementById('change-password-modal');
+const cancelPasswordBtn = document.getElementById('cancel-password-btn');
+const modalClose = document.querySelector('.modal-close');
+const confirmPasswordBtn = document.getElementById('confirm-password-btn');
+
+changePasswordBtn.addEventListener('click', function() {
+    changePasswordModal.style.display = 'flex';
+});
+
+function closePasswordModal() {
+    changePasswordModal.style.display = 'none';
+    document.getElementById('change-password-form').reset();
+    document.getElementById('password-error').style.display = 'none';
+    document.getElementById('password-success').style.display = 'none';
+}
+
+cancelPasswordBtn.addEventListener('click', closePasswordModal);
+modalClose.addEventListener('click', closePasswordModal);
+
+confirmPasswordBtn.addEventListener('click', function() {
+    const currentPassword = document.getElementById('current-password').value;
+    const newPassword = document.getElementById('new-password').value;
+    const confirmPassword = document.getElementById('confirm-password').value;
+    const errorDiv = document.getElementById('password-error');
+    const successDiv = document.getElementById('password-success');
+    
+    // 简单验证
+    if (currentPassword !== 'admin') {
+        errorDiv.textContent = '当前密码不正确';
+        errorDiv.style.display = 'block';
+        successDiv.style.display = 'none';
+        return;
+    }
+    
+    if (newPassword !== confirmPassword) {
+        errorDiv.textContent = '新密码与确认密码不匹配';
+        errorDiv.style.display = 'block';
+        successDiv.style.display = 'none';
+        return;
+    }
+    
+    if (newPassword.length < 6) {
+        errorDiv.textContent = '新密码长度至少6位';
+        errorDiv.style.display = 'block';
+        successDiv.style.display = 'none';
+        return;
+    }
+    
+    // 模拟修改密码成功
+    errorDiv.style.display = 'none';
+    successDiv.style.display = 'block';
+    
+    // 3秒后关闭模态框
+    setTimeout(() => {
+        closePasswordModal();
+    }, 2000);
+});
+
+// 配置选项卡切换
+const configTabs = document.querySelectorAll('.config-tab');
+const configContents = document.querySelectorAll('.config-content');
+
+configTabs.forEach(tab => {
+    tab.addEventListener('click', function() {
+        // 更新选项卡激活状态
+        configTabs.forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        
+        // 显示对应内容
+        const tabId = this.getAttribute('data-tab');
+        configContents.forEach(content => {
+            content.classList.remove('active');
+            if (content.id === tabId) {
+                content.classList.add('active');
+            }
+        });
+    });
+});
+
+// 表单提交处理
+const forms = document.querySelectorAll('form');
+forms.forEach(form => {
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const successId = this.id.replace('-form', '-success');
+        const successDiv = document.getElementById(successId);
+        
+        if (successDiv) {
+            successDiv.style.display = 'block';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 3000);
+        }
+    });
+});
+
+// 初始化页面
+document.getElementById('password-error').style.display = 'none';
+document.getElementById('password-success').style.display = 'none';
+
+// 隐藏所有成功消息
+const successAlerts = document.querySelectorAll('.alert-success');
+successAlerts.forEach(alert => {
+    alert.style.display = 'none';
+});
+
+// 显示通知
+function showNotification(message, type = 'info') {
     // 创建通知元素
     const notification = document.createElement('div');
-    notification.className = `notification notification-${type}`;
+    notification.className = `toast-notification ${type}`;
     notification.innerHTML = `
-        <div class="notification-content">
-            <span class="notification-icon"></span>
-            <span class="notification-message">${message}</span>
-            <button class="notification-close">&times;</button>
+        <div class="toast-icon">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
         </div>
+        <div class="toast-content">
+            <p>${message}</p>
+        </div>
+        <button class="toast-close">&times;</button>
     `;
-
+    
     // 添加到页面
-    const container = document.getElementById('notification-container') || createNotificationContainer();
-    container.appendChild(notification);
-
+    document.body.appendChild(notification);
+    
     // 添加关闭事件
-    notification.querySelector('.notification-close').addEventListener('click', () => {
-        notification.remove();
+    notification.querySelector('.toast-close').addEventListener('click', () => {
+        notification.style.opacity = '0';
+        setTimeout(() => notification.remove(), 300);
     });
-
-    // 自动移除
-    if (duration > 0) {
-        setTimeout(() => {
-            if (notification.parentNode) {
-                notification.remove();
+    
+    // 自动消失
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.style.opacity = '0';
+            setTimeout(() => notification.remove(), 300);
+        }
+    }, 5000);
+    
+    // 添加样式
+    if (!document.querySelector('#toast-styles')) {
+        const style = document.createElement('style');
+        style.id = 'toast-styles';
+        style.textContent = `
+            .toast-notification {
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: white;
+                border-radius: var(--border-radius);
+                padding: 15px 20px;
+                display: flex;
+                align-items: center;
+                gap: 15px;
+                box-shadow: var(--shadow-lg);
+                z-index: 9999;
+                max-width: 350px;
+                transform: translateX(0);
+                opacity: 1;
+                transition: all 0.3s ease;
             }
-        }, duration);
-    }
-
-    return notification;
-}
-
-// 创建通知容器
-function createNotificationContainer() {
-    const container = document.createElement('div');
-    container.id = 'notification-container';
-    container.style.cssText = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-        max-width: 400px;
-    `;
-    document.body.appendChild(container);
-    return container;
-}
-
-// 全局函数 - 显示确认对话框
-function showConfirm(options) {
-    return new Promise((resolve) => {
-        const dialog = document.createElement('div');
-        dialog.className = 'confirm-dialog';
-        dialog.innerHTML = `
-            <div class="confirm-content">
-                <h3>${options.title || '确认操作'}</h3>
-                <p>${options.message || '您确定要执行此操作吗？'}</p>
-                <div class="confirm-actions">
-                    <button class="btn btn-secondary" id="confirm-cancel">取消</button>
-                    <button class="btn ${options.danger ? 'btn-danger' : 'btn-primary'}" id="confirm-ok">
-                        ${options.okText || '确定'}
-                    </button>
-                </div>
-            </div>
+            
+            .toast-notification.success {
+                border-left: 4px solid var(--success-color);
+            }
+            
+            .toast-notification.error {
+                border-left: 4px solid var(--danger-color);
+            }
+            
+            .toast-notification.info {
+                border-left: 4px solid var(--primary-color);
+            }
+            
+            .toast-icon i {
+                font-size: 1.5rem;
+            }
+            
+            .toast-notification.success .toast-icon i {
+                color: var(--success-color);
+            }
+            
+            .toast-notification.error .toast-icon i {
+                color: var(--danger-color);
+            }
+            
+            .toast-notification.info .toast-icon i {
+                color: var(--primary-color);
+            }
+            
+            .toast-content {
+                flex: 1;
+            }
+            
+            .toast-content p {
+                margin: 0;
+                color: var(--dark-color);
+            }
+            
+            .toast-close {
+                background: none;
+                border: none;
+                font-size: 1.2rem;
+                color: var(--gray);
+                cursor: pointer;
+                padding: 0;
+                width: 24px;
+                height: 24px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
         `;
-
-        // 添加到页面
-        document.body.appendChild(dialog);
-
-        // 事件处理
-        document.getElementById('confirm-cancel').addEventListener('click', () => {
-            dialog.remove();
-            resolve(false);
-        });
-
-        document.getElementById('confirm-ok').addEventListener('click', () => {
-            dialog.remove();
-            resolve(true);
-        });
-
-        // ESC键关闭
-        const handleEscape = (e) => {
-            if (e.key === 'Escape') {
-                document.removeEventListener('keydown', handleEscape);
-                dialog.remove();
-                resolve(false);
-            }
-        };
-        document.addEventListener('keydown', handleEscape);
-    });
+        document.head.appendChild(style);
+    }
 }

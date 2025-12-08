@@ -70,7 +70,6 @@ void WebConfigManager::setupRoutes() {
     // 静态文件服务 - 直接从 LittleFS 提供文件
     server.serveStatic("/css/", LittleFS, "/www/css/");
     server.serveStatic("/js/", LittleFS, "/www/js/");
-    server.serveStatic("/images/", LittleFS, "/www/images/");
     server.serveStatic("/assets/", LittleFS, "/www/assets/");
     
     // 页面路由
@@ -94,9 +93,8 @@ void WebConfigManager::setupRoutes() {
     
     // 处理未知路由
     server.onNotFound([this]() {
-        if (!serveFile("/404.html", "text/html")) {
-            server.send(404, "text/plain", "Page Not Found");
-        }
+        String notFoundPage = readHTMLFile("/www/404.html");
+        server.send(404, "text/html", notFoundPage);
     });
 }
 
@@ -157,7 +155,7 @@ bool WebConfigManager::checkAuth(const String& username, const String& password)
     // 从Preferences加载用户数据进行验证
     prefs.begin("users", true);
     String storedUser = prefs.getString("admin_user", "admin");
-    String storedPass = prefs.getString("admin_pass", "admin");
+    String storedPass = prefs.getString("admin_pass", "admin8");
     prefs.end();
     
     return username == storedUser && password == storedPass;
@@ -170,13 +168,6 @@ void WebConfigManager::handleRoot() {
         server.send(302, "text/plain", "");
         return;
     }
-    
-    // 从LittleFS加载dashboard页面
-    if (!serveFile("/www/index.html")) {
-        // 如果文件不存在，发送默认页面
-        server.send(200, "text/html", 
-            "<h1>FastBee Dashboard</h1><p>Dashboard page not found in LittleFS</p>");
-    }
 }
 
 void WebConfigManager::handleLogin() {
@@ -188,27 +179,17 @@ void WebConfigManager::handleLogin() {
             // 设置认证Cookie
             server.sendHeader("Set-Cookie", "fastbee_session=authenticated; path=/");
             server.sendHeader("Location", "/");
-            server.send(302, "text/plain", "");
+            server.send(200, "application/json", StringUtils::buildJsonResponse(1,"登录成功"));
         } else {
-            // 登录失败，重新显示登录页面并显示错误
-            String loginPage = readHTMLFile("/login.html");
-            if (!loginPage.isEmpty()) {
-                loginPage.replace("{{error}}", "<div class='error'>Invalid credentials</div>");
-                server.send(200, "text/html", loginPage);
-            } else {
-                server.send(200, "text/html", 
-                    "<h1>Login Failed</h1><p>Invalid username or password</p>");
-            }
+            // 登录失败，
+            server.send(200, "application/json", StringUtils::buildJsonResponse(0,"账号密码错误"));
+
         }
     } else {
         // GET请求 - 显示登录页面
         String loginPage = readHTMLFile("/www/index.html");
-        if (!loginPage.isEmpty()) {
-            loginPage.replace("{{error}}", "");
-            server.send(200, "text/html", loginPage);
-        } else {
-            server.send(200, "text/html", generateLoginPage());
-        }
+        loginPage.replace("{{error}}", "");
+        server.send(200, "text/html", loginPage);
     }
 }
 
@@ -226,7 +207,7 @@ void WebConfigManager::handleSystemConfig() {
         return;
     }
     
-    if (!serveFile("/system.html")) {
+    if (!serveFile("/www/system.html")) {
         server.send(200, "text/html", "<h1>System Configuration</h1>");
     }
 }
@@ -239,7 +220,7 @@ void WebConfigManager::handleNetworkConfig() {
     }
     
     // 动态生成网络配置页面，填充当前配置
-    String networkPage = readHTMLFile("/network.html");
+    String networkPage = readHTMLFile("/www/network.html");
     if (!networkPage.isEmpty()) {
         // 这里可以添加动态内容替换
         // 例如：networkPage.replace("{{ssid}}", currentSSID);
@@ -256,7 +237,7 @@ void WebConfigManager::handleUserManagement() {
         return;
     }
     
-    if (!serveFile("/users.html")) {
+    if (!serveFile("/www/users.html")) {
         server.send(200, "text/html", "<h1>User Management</h1>");
     }
 }
@@ -268,7 +249,7 @@ void WebConfigManager::handleDeviceMonitor() {
         return;
     }
     
-    if (!serveFile("/monitor.html")) {
+    if (!serveFile("/www/monitor.html")) {
         server.send(200, "text/html", "<h1>Device Monitor</h1>");
     }
 }
@@ -280,7 +261,7 @@ void WebConfigManager::handleOTAUpdate() {
         return;
     }
     
-    if (!serveFile("/ota.html")) {
+    if (!serveFile("/www/ota.html")) {
         server.send(200, "text/html", "<h1>OTA Update</h1>");
     }
 }
@@ -292,7 +273,7 @@ void WebConfigManager::handleProtocolConfig() {
         return;
     }
     
-    if (!serveFile("/protocol.html")) {
+    if (!serveFile("/www/protocol.html")) {
         server.send(200, "text/html", "<h1>Protocol Configuration</h1>");
     }
 }
@@ -420,62 +401,3 @@ void WebConfigManager::loadConfiguration() {
     // 加载其他配置...
 }
 
-// 后备的HTML生成函数（当LittleFS中没有文件时使用）
-String WebConfigManager::generateLoginPage() {
-    return R"(
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Login - FastBee</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>
-                body { font-family: Arial, sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-                .login-box { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); width: 300px; }
-                .error { color: red; margin-bottom: 1rem; padding: 0.5rem; background: #ffe6e6; border-radius: 4px; }
-                input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
-                button { width: 100%; padding: 10px; background: #007cba; color: white; border: none; border-radius: 4px; cursor: pointer; }
-                button:hover { background: #005a87; }
-            </style>
-        </head>
-        <body>
-            <div class="login-box">
-                <h2 style="text-align: center; margin-bottom: 1.5rem;">FastBee Login</h2>
-                {{error}}
-                <form method="POST">
-                    <input type="text" name="username" placeholder="Username" value="admin" required>
-                    <input type="password" name="password" placeholder="Password" value="admin" required>
-                    <button type="submit">Login</button>
-                </form>
-            </div>
-        </body>
-        </html>
-    )";
-}
-
-String WebConfigManager::generateDashboardPage() {
-    return "<h1>Dashboard</h1><p>Dashboard page placeholder</p>";
-}
-
-String WebConfigManager::generateSystemConfigPage() {
-    return "<h1>System Config</h1><p>System configuration page placeholder</p>";
-}
-
-String WebConfigManager::generateNetworkConfigPage() {
-    return "<h1>Network Config</h1><p>Network configuration page placeholder</p>";
-}
-
-String WebConfigManager::generateUserManagementPage() {
-    return "<h1>User Management</h1><p>User management page placeholder</p>";
-}
-
-String WebConfigManager::generateDeviceMonitorPage() {
-    return "<h1>Device Monitor</h1><p>Device monitoring page placeholder</p>";
-}
-
-String WebConfigManager::generateOTAUpdatePage() {
-    return "<h1>OTA Update</h1><p>OTA update page placeholder</p>";
-}
-
-String WebConfigManager::generateProtocolConfigPage() {
-    return "<h1>Protocol Config</h1><p>Protocol configuration page placeholder</p>";
-}

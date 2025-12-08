@@ -340,6 +340,11 @@ public:
      * @return 下划线命名字符串
      */
     static String toSnakeCase(const String& str);
+
+    /**
+     * 构建json响应信息
+     */
+    static String buildJsonResponse(int status, const String& msg, const String& data = "\"\"");
 };
 
 #endif

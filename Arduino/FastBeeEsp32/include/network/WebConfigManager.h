@@ -5,6 +5,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <LittleFS.h>
+#include <utils/StringUtils.h>
 
 class WebConfigManager {
 private:
@@ -33,16 +34,6 @@ private:
     void handleAPIConfig();
     void handleAPIUsers();
     void handleAPIDeviceInfo();
-    
-    // HTML页面生成
-    String generateLoginPage();
-    String generateDashboardPage();
-    String generateSystemConfigPage();
-    String generateNetworkConfigPage();
-    String generateUserManagementPage();
-    String generateDeviceMonitorPage();
-    String generateOTAUpdatePage();
-    String generateProtocolConfigPage();
     
     // 文件服务方法 
     bool serveFile(const String& path, const String& contentType = "text/html");

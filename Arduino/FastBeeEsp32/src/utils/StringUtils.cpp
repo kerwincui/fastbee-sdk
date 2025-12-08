@@ -503,3 +503,21 @@ String StringUtils::toSnakeCase(const String& str) {
     
     return result;
 }
+
+
+String StringUtils::buildJsonResponse(int status, const String& msg, const String& data) {
+    // 对msg中的JSON特殊字符进行转义
+    String escapedMsg = msg;
+    escapedMsg.replace("\\", "\\\\"); // 反斜杠
+    escapedMsg.replace("\"", "\\\""); // 双引号
+    // 可选：替换其他控制字符，如换行符
+    escapedMsg.replace("\n", "\\n");
+    escapedMsg.replace("\r", "\\r");
+    
+    String json = "{";
+    json += "\"status\":" + String(status) + ",";
+    json += "\"msg\":\"" + escapedMsg + "\",";
+    json += "\"data\":" + data;
+    json += "}";
+    return json;
+}
