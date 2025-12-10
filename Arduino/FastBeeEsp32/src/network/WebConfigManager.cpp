@@ -7,9 +7,14 @@
 
 #include "network/WebConfigManager.h"
 #include <esp_system.h> 
+#include <systems/LoggerSystem.h>
 
-WebConfigManager::WebConfigManager() 
-    : server(80), isRunning(false) {
+WebConfigManager::WebConfigManager(AsyncWebServer* webServerPtr) : server(webServerPtr){
+    isRunning = false;
+}
+
+WebConfigManager::~WebConfigManager() {
+    shutdown();  // 确保资源释放
 }
 
 bool WebConfigManager::initialize() {
@@ -35,8 +40,9 @@ bool WebConfigManager::initialize() {
     setupRoutes();
     
     // 启动服务器
-    server.begin();
+    server->begin();
     isRunning = true;
+    Serial.println("[WebConfigManager] 异步Web服务器已在端口80启动");
     
     // 加载配置
     loadConfiguration();
@@ -45,14 +51,18 @@ bool WebConfigManager::initialize() {
 }
 
 void WebConfigManager::shutdown() {
+    if (!isRunning) return;
+
     Serial.println("WebConfigManager: Shutting down...");
     
     // 停止Web服务器
     if (isRunning) {
-        server.stop();
-        isRunning = false;
+        server->end();
+        delete server;
+        server = nullptr;
         Serial.println("WebConfigManager: Web server stopped");
     }
+    isRunning = false;
     
     // 关闭所有客户端连接
     // WebServer库通常会自动处理客户端连接的关闭
@@ -67,57 +77,77 @@ void WebConfigManager::shutdown() {
 }
 
 void WebConfigManager::setupRoutes() {
+
     // 静态文件服务 - 直接从 LittleFS 提供文件
-    server.serveStatic("/css/", LittleFS, "/www/css/");
-    server.serveStatic("/js/", LittleFS, "/www/js/");
-    server.serveStatic("/assets/", LittleFS, "/www/assets/");
+     server->serveStatic("/css/", LittleFS, "/www/css/");
+     server->serveStatic("/js/", LittleFS, "/www/js/");
+     server->serveStatic("/assets/", LittleFS, "/www/assets/");
     
     // 页面路由
-    server.on("/", HTTP_GET, [this]() { handleRoot(); });
-    server.on("/login", HTTP_GET, [this]() { handleLogin(); });
-    server.on("/login", HTTP_POST, [this]() { handleLogin(); });
-    server.on("/logout", HTTP_GET, [this]() { handleLogout(); });
-    server.on("/system", HTTP_GET, [this]() { handleSystemConfig(); });
-    server.on("/network", HTTP_GET, [this]() { handleNetworkConfig(); });
-    server.on("/users", HTTP_GET, [this]() { handleUserManagement(); });
-    server.on("/monitor", HTTP_GET, [this]() { handleDeviceMonitor(); });
-    server.on("/ota", HTTP_GET, [this]() { handleOTAUpdate(); });
-    server.on("/protocol", HTTP_GET, [this]() { handleProtocolConfig(); });
+    server->on("/", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleRoot(request);
+    });
+    server->on("/login", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleLogin(request);
+    });
+    server->on("/login", HTTP_POST, [this](AsyncWebServerRequest *request) {
+        this->handleLogin(request);
+    });
+    server->on("/logout", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleLogout(request);
+    });
+    server->on("/system", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleSystemConfig(request);
+    });
+    server->on("/network", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleNetworkConfig(request);
+    });
+    server->on("/users", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleUserManagement(request);
+    });
+    server->on("/monitor", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleDeviceMonitor(request);
+    });
+    server->on("/ota", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleOTAUpdate(request);
+    });
+    server->on("/protocol", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleProtocolConfig(request);
+    });
+
     
     // API路由
-    server.on("/api/status", HTTP_GET, [this]() { handleAPIStatus(); });
-    server.on("/api/config", HTTP_GET, [this]() { handleAPIConfig(); });
-    server.on("/api/config", HTTP_POST, [this]() { handleAPIConfig(); });
-    server.on("/api/users", HTTP_GET, [this]() { handleAPIUsers(); });
-    server.on("/api/device", HTTP_GET, [this]() { handleAPIDeviceInfo(); });
-    
-    // 处理未知路由
-    server.onNotFound([this]() {
-        String notFoundPage = readHTMLFile("/www/404.html");
-        server.send(404, "text/html", notFoundPage);
+    server->on("/api/status", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleAPIStatus(request);
     });
-}
+    server->on("/api/config", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleAPIConfig(request);
+    });
+    server->on("/api/config", HTTP_POST, [this](AsyncWebServerRequest *request) {
+        this->handleAPIConfig(request);
+    });
+    server->on("api/users", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleAPIUsers(request);
+    });
+    server->on("/api/device", HTTP_GET, [this](AsyncWebServerRequest *request) {
+        this->handleAPIDeviceInfo(request);
+    });
 
-void WebConfigManager::handleClient() {
-    if (isRunning) {
-        server.handleClient();
-    }
-}
-
-WebServer* WebConfigManager::getWebServer() {
-    return &server;
+    // 404处理
+    server->onNotFound([this](AsyncWebServerRequest *request) {
+        String notFoundPage = readHTMLFile("/www/404.html");
+        request->send(404, "text/html", notFoundPage);
+    });
+    
 }
 
 // 文件服务方法
-bool WebConfigManager::serveFile(const String& path, const String& contentType) {
+bool WebConfigManager::serveFile(AsyncWebServerRequest *request, const String& path, const String& contentType) {
     if (LittleFS.exists(path)) {
-        File file = LittleFS.open(path, "r");
-        if (file) {
-            server.streamFile(file, contentType);
-            file.close();
-            return true;
-        }
+        request->send(LittleFS, path, contentType);
+        return true;
     }
+    request->send(404, "text/plain", "文件未找到: " + path);
     return false;
 }
 
@@ -141,15 +171,17 @@ bool WebConfigManager::replacePlaceholders(String& content, const std::vector<st
 }
 
 // 认证相关方法
-bool WebConfigManager::isAuthenticated() {
-    // 检查会话Cookie
-    if (server.hasHeader("Cookie")) {
-        String cookie = server.header("Cookie");
-        // 简单的会话检查 - 实际应用中应该更安全
+bool WebConfigManager::isAuthenticated(AsyncWebServerRequest *request) {
+    if (request->hasHeader("Cookie")) {
+        String cookie = request->header("Cookie");
+        Serial.printf("[Auth] 收到Cookie: %s\n", cookie.c_str());
         return cookie.indexOf("fastbee_session=authenticated") != -1;
     }
+    Serial.println("[Auth] 未找到Cookie头");
     return false;
 }
+
+
 
 bool WebConfigManager::checkAuth(const String& username, const String& password) {
     // 从Preferences加载用户数据进行验证
@@ -158,129 +190,109 @@ bool WebConfigManager::checkAuth(const String& username, const String& password)
     String storedPass = prefs.getString("admin_pass", "admin8");
     prefs.end();
     
-    return username == storedUser && password == storedPass;
+    bool result = (username == storedUser && password == storedPass);
+    Serial.printf("[Auth] 验证用户: %s, 结果: %s\n", 
+                  username.c_str(), result ? "成功" : "失败");
+    return result;
 }
 
 // Web页面处理函数
-void WebConfigManager::handleRoot() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleRoot(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
+    // 已认证，返回主页
+    serveFile(request, "/www/index.html");
 }
 
-void WebConfigManager::handleLogin() {
-    if (server.method() == HTTP_POST) {
-        String username = server.arg("username");
-        String password = server.arg("password");
+void WebConfigManager::handleLogin(AsyncWebServerRequest *request) {
+    if (request->method() == HTTP_POST) {
+        String username = request->arg("username");
+        String password = request->arg("password");
         
         if (checkAuth(username, password)) {
-            // 设置认证Cookie
-            server.sendHeader("Set-Cookie", "fastbee_session=authenticated; path=/");
-            server.sendHeader("Location", "/");
-            server.send(200, "application/json", StringUtils::buildJsonResponse(1,"登录成功"));
+            // 关键修复：设置带有效期和路径的Cookie，解决会话保持问题
+            AsyncWebServerResponse* response = request->beginResponse(200, "application/json", 
+                StringUtils::buildJsonResponse(1, "登录成功"));
+            
+            // 设置Cookie，添加Max-Age使浏览器持久化保存（24小时）
+            String cookie = "fastbee_session=authenticated; Path=/; Max-Age=86400; HttpOnly";
+            response->addHeader("Set-Cookie", cookie);
+            response->addHeader("Access-Control-Allow-Credentials", "true");
+            
+            request->send(response);
+            Serial.println("[Login] 登录成功，Cookie已设置");
         } else {
-            // 登录失败，
-            server.send(200, "application/json", StringUtils::buildJsonResponse(0,"账号密码错误"));
-
+            request->send(200, "application/json", 
+                StringUtils::buildJsonResponse(0, "账号密码错误"));
         }
     } else {
         // GET请求 - 显示登录页面
-        String loginPage = readHTMLFile("/www/index.html");
-        loginPage.replace("{{error}}", "");
-        server.send(200, "text/html", loginPage);
+        serveFile(request, "/www/login.html", "text/html");
     }
 }
 
-void WebConfigManager::handleLogout() {
+void WebConfigManager::handleLogout(AsyncWebServerRequest *request) {
     // 清除认证Cookie
-    server.sendHeader("Set-Cookie", "fastbee_session=deleted; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT");
-    server.sendHeader("Location", "/login");
-    server.send(302, "text/plain", "");
+    AsyncWebServerResponse* response = request->beginResponse(302);
+    response->addHeader("Location", "/login");
+    response->addHeader("Set-Cookie", 
+        "fastbee_session=deleted; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+    request->send(response);
 }
 
-void WebConfigManager::handleSystemConfig() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleSystemConfig(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
-    
-    if (!serveFile("/www/system.html")) {
-        server.send(200, "text/html", "<h1>System Configuration</h1>");
-    }
+    serveFile(request, "/www/system.html");
 }
 
-void WebConfigManager::handleNetworkConfig() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleNetworkConfig(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
-    
-    // 动态生成网络配置页面，填充当前配置
-    String networkPage = readHTMLFile("/www/network.html");
-    if (!networkPage.isEmpty()) {
-        // 这里可以添加动态内容替换
-        // 例如：networkPage.replace("{{ssid}}", currentSSID);
-        server.send(200, "text/html", networkPage);
-    } else {
-        server.send(200, "text/html", "<h1>Network Configuration</h1>");
-    }
+    serveFile(request, "/www/network.html");
 }
 
-void WebConfigManager::handleUserManagement() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleUserManagement(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
-    
-    if (!serveFile("/www/users.html")) {
-        server.send(200, "text/html", "<h1>User Management</h1>");
-    }
+    serveFile(request, "/www/users.html");
 }
 
-void WebConfigManager::handleDeviceMonitor() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleDeviceMonitor(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
-    
-    if (!serveFile("/www/monitor.html")) {
-        server.send(200, "text/html", "<h1>Device Monitor</h1>");
-    }
+    serveFile(request, "/www/monitor.html");
 }
 
-void WebConfigManager::handleOTAUpdate() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleOTAUpdate(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
-    
-    if (!serveFile("/www/ota.html")) {
-        server.send(200, "text/html", "<h1>OTA Update</h1>");
-    }
+    serveFile(request, "/www/ota.html");
 }
 
-void WebConfigManager::handleProtocolConfig() {
-    if (!isAuthenticated()) {
-        server.sendHeader("Location", "/login");
-        server.send(302, "text/plain", "");
+void WebConfigManager::handleProtocolConfig(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->redirect("/login");
         return;
     }
-    
-    if (!serveFile("/www/protocol.html")) {
-        server.send(200, "text/html", "<h1>Protocol Configuration</h1>");
-    }
+    serveFile(request, "/www/protocol.html");
 }
 
 // API处理函数
-void WebConfigManager::handleAPIStatus() {
-    DynamicJsonDocument doc(512);
+void WebConfigManager::handleAPIStatus(AsyncWebServerRequest *request) {
+     DynamicJsonDocument doc(512);
     doc["status"] = "running";
     doc["uptime"] = millis();
     doc["free_heap"] = ESP.getFreeHeap();
@@ -289,65 +301,71 @@ void WebConfigManager::handleAPIStatus() {
     
     String response;
     serializeJson(doc, response);
-    server.send(200, "application/json", response);
+    request->send(200, "application/json", response);
 }
 
-void WebConfigManager::handleAPIConfig() {
-    if (server.method() == HTTP_GET) {
+void WebConfigManager::handleAPIConfig(AsyncWebServerRequest *request) {
+     if (!isAuthenticated(request)) {
+        request->send(401, "application/json", "{\"error\":\"未认证\"}");
+        return;
+    }
+    
+    if (request->method() == HTTP_GET) {
         DynamicJsonDocument doc(1024);
         if (loadSystemConfig(doc)) {
             String response;
             serializeJson(doc, response);
-            server.send(200, "application/json", response);
+            request->send(200, "application/json", response);
         } else {
-            server.send(500, "application/json", "{\"error\":\"Failed to load config\"}");
+            request->send(500, "application/json", "{\"error\":\"加载配置失败\"}");
         }
-    } else if (server.method() == HTTP_POST) {
-        String body = server.arg("plain");
+    } else if (request->method() == HTTP_POST) {
+        String body = request->arg("plain");
         DynamicJsonDocument doc(1024);
         DeserializationError error = deserializeJson(doc, body);
         
         if (error) {
-            server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
+            request->send(400, "application/json", "{\"error\":\"无效JSON\"}");
             return;
         }
         
         if (saveSystemConfig(doc)) {
-            server.send(200, "application/json", "{\"status\":\"success\"}");
+            request->send(200, "application/json", "{\"status\":\"success\"}");
         } else {
-            server.send(500, "application/json", "{\"error\":\"Failed to save config\"}");
+            request->send(500, "application/json", "{\"error\":\"保存配置失败\"}");
         }
     }
 }
 
-void WebConfigManager::handleAPIUsers() {
+void WebConfigManager::handleAPIUsers(AsyncWebServerRequest *request) {
+    if (!isAuthenticated(request)) {
+        request->send(401, "application/json", "{\"error\":\"未认证\"}");
+        return;
+    }
+    
     DynamicJsonDocument doc(512);
     JsonArray users = doc.to<JsonArray>();
-    
-    // 添加示例用户
     JsonObject admin = users.createNestedObject();
     admin["username"] = "admin";
     admin["role"] = "administrator";
     
     String response;
     serializeJson(doc, response);
-    server.send(200, "application/json", response);
+    request->send(200, "application/json", response);
 }
 
-void WebConfigManager::handleAPIDeviceInfo() {
+void WebConfigManager::handleAPIDeviceInfo(AsyncWebServerRequest *request) {
     DynamicJsonDocument doc(512);
     doc["chip_id"] = String(ESP.getEfuseMac(), HEX);
     doc["flash_size"] = ESP.getFlashChipSize();
     doc["sdk_version"] = ESP.getSdkVersion();
     doc["free_heap"] = ESP.getFreeHeap();
     doc["cpu_freq"] = ESP.getCpuFreqMHz();
-    
-    // 修复：使用正确的重置原因函数
     doc["reset_reason"] = esp_reset_reason();
     
     String response;
     serializeJson(doc, response);
-    server.send(200, "application/json", response);
+    request->send(200, "application/json", response);
 }
 
 // 配置管理方法
@@ -395,9 +413,8 @@ void WebConfigManager::loadConfiguration() {
         prefs.begin("users", false);
         prefs.putString("admin_user", "admin");
         prefs.putString("admin_pass", "admin");
+        Serial.println("[Config] 创建默认用户: admin/admin");
     }
     prefs.end();
-    
-    // 加载其他配置...
 }
 

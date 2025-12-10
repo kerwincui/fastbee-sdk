@@ -8,15 +8,21 @@
 #include "network/NetworkManager.h"
 #include "systems/LoggerSystem.h"
 #include <ESPmDNS.h>
+#include <ESPAsyncWebServer.h>
+#include <ArduinoJson.h>
+#include <core/SystemConstants.h>
+#include <core/ConfigDefines.h>
 
-NetworkManager::NetworkManager(WebServer* webServerPtr) 
+NetworkManager::NetworkManager(AsyncWebServer* webServerPtr) 
     : webServer(webServerPtr),
       lastReconnectAttempt(0),
       lastStatusUpdate(0),
       autoReconnectEnabled(true),
       isInitialized(false),
       dnsServerStarted(false),
-      mdnsStarted(false) {
+      mdnsStarted(false),
+      connecting(false),
+      connectingStartTime(0) {
     
     // 设置默认配置
     wifiConfig = WiFiConfig();
@@ -24,8 +30,13 @@ NetworkManager::NetworkManager(WebServer* webServerPtr)
 }
 
 NetworkManager::~NetworkManager() {
-    disconnect(); // 在析构函数中调用 disconnect
-    preferences.end();
+    // 在析构函数中调用 disconnect
+    disconnect(); 
+    //  webServer 指针很可能由 WebConfigManager 创建和管理，这里只置空
+    webServer = nullptr;
+    if (preferences.isKey("initialized")) {
+        preferences.end();
+    }
 }
 
 bool NetworkManager::initialize() {
@@ -41,11 +52,11 @@ bool NetworkManager::initialize() {
 
     // 加载网络配置
     if (!loadNetworkConfig()) {
-        LOG_ERROR("NetworkManager: Using default network configuration");
+        LOG_WARNING("NetworkManager: Using default network configuration");
     }
 
     // 设置WiFi事件回调
-    WiFi.onEvent([this](WiFiEvent_t event, WiFiEventInfo_t info) {
+    WiFi.onEvent([this](arduino_event_id_t event, arduino_event_info_t info) {
         this->handleWiFiEvent(event);
     });
 
@@ -67,7 +78,7 @@ bool NetworkManager::initialize() {
         isInitialized = true;
         LOG_INFO("NetworkManager: Network manager initialized successfully");
     } else {
-        LOG_INFO("NetworkManager: Network manager initialization failed");
+        LOG_WARNING("NetworkManager: Network manager initialization failed");
     }
 
     return success;
@@ -87,6 +98,8 @@ void NetworkManager::disconnect() {
     dnsServerStarted = false;
     mdnsStarted = false;
     autoReconnectEnabled = false;
+    connecting = false;
+    connectingStartTime = 0;
     
     // 重置状态信息
     statusInfo.status = NetworkStatus::DISCONNECTED;
@@ -96,6 +109,8 @@ void NetworkManager::disconnect() {
     statusInfo.rssi = 0;
     statusInfo.ssid = "";
     statusInfo.internetAvailable = false;
+    statusInfo.reconnectAttempts = 0;
+    statusInfo.lastConnectionTime = 0;
     
     LOG_INFO("NetworkManager: All network connections disconnected");
 }
@@ -114,11 +129,38 @@ void NetworkManager::update() {
         dnsServer.processNextRequest();
     }
 
+    // 处理非阻塞连接状态检查
+    if (connecting) {
+        if (WiFi.status() == WL_CONNECTED) {
+            connecting = false;
+            statusInfo.status = NetworkStatus::CONNECTED;
+            statusInfo.lastConnectionTime = currentTime;
+            statusInfo.reconnectAttempts = 0;
+            
+            // 启动mDNS服务
+            if (wifiConfig.enableMDNS) {
+                startMDNS();
+            }
+            
+            String message = "WiFi connected: " + WiFi.localIP().toString();
+            LOG_INFO("NetworkManager: " + message);
+            triggerEvent(NetworkStatus::CONNECTED, message);
+        } 
+        else if (currentTime - connectingStartTime >= wifiConfig.connectTimeout) {
+            connecting = false;
+            statusInfo.status = NetworkStatus::CONNECTION_FAILED;
+            String message = "Failed to connect to WiFi: " + wifiConfig.staSSID;
+            LOG_WARNING("NetworkManager: " + message);
+            triggerEvent(NetworkStatus::CONNECTION_FAILED, message);
+        }
+    }
+
     // 自动重连逻辑
     if (autoReconnectEnabled && 
         (wifiConfig.mode == WiFiMode::STA_ONLY || wifiConfig.mode == WiFiMode::AP_STA) &&
         statusInfo.status != NetworkStatus::CONNECTED &&
         statusInfo.status != NetworkStatus::CONNECTING &&
+        !connecting &&
         currentTime - lastReconnectAttempt >= wifiConfig.reconnectInterval) {
         
         attemptReconnect();
@@ -230,13 +272,21 @@ bool NetworkManager::startAPMode() {
         return true;
     }
 
-    // 设置WiFi模式
-    if (!WiFi.mode(WIFI_AP_STA)) {
-        LOG_ERROR("NetworkManager: Failed to set WiFi mode to AP_STA");
-        return false;
+    // 根据当前模式设置WiFi模式
+    WiFiMode_t currentMode = WiFi.getMode();
+    if (currentMode == WIFI_MODE_NULL || currentMode == WIFI_MODE_STA) {
+        if (!WiFi.mode(WIFI_MODE_APSTA)) {
+            LOG_ERROR("NetworkManager: Failed to set WiFi mode to AP_STA");
+            return false;
+        }
+    } else if (!(currentMode & WIFI_AP)) {
+        if (!WiFi.mode(WIFI_MODE_AP)) {
+            LOG_ERROR("NetworkManager: Failed to set WiFi mode to AP");
+            return false;
+        }
     }
 
-     // 配置AP参数 - 使用字符串流避免内存碎片
+     // 配置AP参数
     String apSSID;
     if (wifiConfig.apSSID.isEmpty()) {
         apSSID.reserve(32); // 预分配内存
@@ -297,8 +347,16 @@ bool NetworkManager::connectToWiFi() {
         return false;
     }
 
-    // 设置WiFi模式
-    WiFi.mode(WIFI_STA);
+    // 确保WiFi模式正确
+    WiFiMode_t currentMode = WiFi.getMode();
+    if (wifiConfig.mode == WiFiMode::STA_ONLY && !(currentMode & WIFI_STA)) {
+        WiFi.mode(WIFI_STA);
+    } else if (wifiConfig.mode == WiFiMode::AP_STA && currentMode != WIFI_MODE_APSTA) {
+        if (!WiFi.mode(WIFI_MODE_APSTA)) {
+            LOG_ERROR("NetworkManager: Failed to set WiFi mode to AP_STA");
+            return false;
+        }
+    }
 
     // 配置静态IP（如果需要）
     if (wifiConfig.ipConfigType == IPConfigType::STATIC) {
@@ -310,41 +368,18 @@ bool NetworkManager::connectToWiFi() {
     statusInfo.status = NetworkStatus::CONNECTING;
     triggerEvent(NetworkStatus::CONNECTING, "Connecting to WiFi: " + wifiConfig.staSSID);
 
-    // 连接WiFi
+    // 开始连接（非阻塞方式）
     WiFi.begin(wifiConfig.staSSID.c_str(), wifiConfig.staPassword.c_str());
-
-    unsigned long startTime = millis();
-    while (WiFi.status() != WL_CONNECTED && 
-           millis() - startTime < wifiConfig.connectTimeout) {
-        delay(500);
-        LOG_DEBUG("NetworkManager: Connecting to WiFi...");
-    }
-
-    if (WiFi.status() == WL_CONNECTED) {
-        statusInfo.status = NetworkStatus::CONNECTED;
-        statusInfo.lastConnectionTime = millis();
-        statusInfo.reconnectAttempts = 0;
-
-        // 启动mDNS服务
-        if (wifiConfig.enableMDNS) {
-            startMDNS();
-        }
-
-        String message = "WiFi connected: " + WiFi.localIP().toString();
-        LOG_INFO("NetworkManager: "+ message);
-        triggerEvent(NetworkStatus::CONNECTED, message);
-        return true;
-    } else {
-        statusInfo.status = NetworkStatus::CONNECTION_FAILED;
-        String message = "Failed to connect to WiFi: " + wifiConfig.staSSID;
-        LOG_INFO("NetworkManager: "+ message);
-        triggerEvent(NetworkStatus::CONNECTION_FAILED, message);
-        return false;
-    }
+    
+    connecting = true;
+    connectingStartTime = millis();
+    
+    return true;
 }
 
 void NetworkManager::disconnectWiFi() {
     WiFi.disconnect(true);
+    connecting = false;
     statusInfo.status = NetworkStatus::DISCONNECTED;
     stopMDNS();
     LOG_INFO("NetworkManager: WiFi disconnected");
@@ -445,19 +480,23 @@ void NetworkManager::stopDNSServer() {
     }
 }
 
-void NetworkManager::handleWiFiEvent(WiFiEvent_t event) {
+void NetworkManager::handleWiFiEvent(arduino_event_id_t event) {
     switch (event) {
         case ARDUINO_EVENT_WIFI_STA_CONNECTED:
             LOG_INFO("NetworkManager: WiFi STA connected");
+            statusInfo.status = NetworkStatus::CONNECTING;
             break;
             
         case ARDUINO_EVENT_WIFI_STA_GOT_IP:
             statusInfo.ipAddress = WiFi.localIP().toString();
+            statusInfo.status = NetworkStatus::CONNECTED;
+            connecting = false;
             LOG_INFO("NetworkManager: Got IP: " + statusInfo.ipAddress);
             break;
             
         case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
             statusInfo.status = NetworkStatus::DISCONNECTED;
+            connecting = false;
             LOG_WARNING("NetworkManager: WiFi STA disconnected");
             triggerEvent(NetworkStatus::DISCONNECTED, "WiFi disconnected");
             break;
@@ -482,15 +521,18 @@ void NetworkManager::updateStatusInfo() {
     statusInfo.macAddress = WiFi.macAddress();
     
     if (WiFi.getMode() & WIFI_STA) {
-        statusInfo.ssid = WiFi.SSID();
-        statusInfo.rssi = WiFi.RSSI();
-        statusInfo.internetAvailable = checkInternetConnection();
-        
-        if (WiFi.status() == WL_CONNECTED && statusInfo.status != NetworkStatus::CONNECTED) {
-            statusInfo.status = NetworkStatus::CONNECTED;
-            statusInfo.ipAddress = WiFi.localIP().toString();
-        } else if (WiFi.status() != WL_CONNECTED && statusInfo.status == NetworkStatus::CONNECTED) {
+        if (WiFi.status() == WL_CONNECTED) {
+            statusInfo.ssid = WiFi.SSID();
+            statusInfo.rssi = WiFi.RSSI();
+            statusInfo.internetAvailable = checkInternetConnection();
+            
+            if (statusInfo.status != NetworkStatus::CONNECTED) {
+                statusInfo.status = NetworkStatus::CONNECTED;
+                statusInfo.ipAddress = WiFi.localIP().toString();
+            }
+        } else if (statusInfo.status == NetworkStatus::CONNECTED) {
             statusInfo.status = NetworkStatus::DISCONNECTED;
+            statusInfo.ipAddress = "";
         }
     }
     
@@ -588,7 +630,7 @@ String NetworkManager::scanNetworks() {
 
 bool NetworkManager::connectToNetwork(const String& ssid, const String& password) {
     if (ssid.isEmpty()) {
-        LOG_INFO("NetworkManager: SSID cannot be empty");
+        LOG_WARNING("NetworkManager: SSID cannot be empty");
         return false;
     }
     
@@ -604,9 +646,9 @@ void NetworkManager::disconnectNetwork() {
 }
 
 bool NetworkManager::restartNetwork() {
-    disconnect(); // 先断开所有连接
+    disconnect();
     delay(1000);
-    return initialize(); // 重新初始化
+    return initialize();
 }
 
 bool NetworkManager::checkInternetConnection() {

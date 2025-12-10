@@ -9,7 +9,7 @@
 #include <esp_heap_caps.h>
 #include <LittleFS.h>
 #include <WiFi.h>
-#include <core/ConfigDefines.h>
+#include <core/SystemConstants.h>
 
 
 HealthMonitor::HealthMonitor() {
@@ -80,7 +80,7 @@ String HealthMonitor::getHealthReport() {
 }
 
 bool HealthMonitor::isSystemHealthy() {
-    return currentHealth.freeHeap >= MIN_FREE_HEAP &&
-           currentHealth.heapFragmentation <= MAX_HEAP_FRAGMENTATION &&
+    return currentHealth.freeHeap >= HealthCheck::MIN_FREE_HEAP &&
+           currentHealth.heapFragmentation <= HealthCheck::MAX_HEAP_FRAGMENTATION &&
            currentHealth.fileSystemOK;
 }

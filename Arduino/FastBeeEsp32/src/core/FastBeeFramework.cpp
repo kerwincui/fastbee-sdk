@@ -1,8 +1,8 @@
 /**
- *@description: 
- *@author: kerwincui
- *@copyright:FastBee All rights reserved.
- *@date: 2025-12-02 17:28:57
+ * @description: FastBee物联网平台框架核心
+ * @author: kerwincui
+ * @copyright: FastBee All rights reserved.
+ * @date: 2025-12-02 17:28:57
  */
 
 #include "core/FastBeeFramework.h"
@@ -17,137 +17,463 @@
 #include "protocols/ProtocolManager.h"
 #include "systems/ConfigStorage.h"
 #include "utils/TimeUtils.h"
+#include <Arduino.h>
+#include <ESPAsyncWebServer.h>
+#include <ArduinoJson.h>
 
-FastBeeFramework::FastBeeFramework() {
-    systemInitialized = false;
-    lastHealthCheck = 0;
+// 静态实例指针
+FastBeeFramework* FastBeeFramework::instance = nullptr;
+
+// 构造函数
+FastBeeFramework::FastBeeFramework() 
+    : systemInitialized(false),
+      lastHealthCheck(0),
+      server(nullptr),
+      webConfig(nullptr),
+      network(nullptr),
+      ota(nullptr),
+      taskManager(nullptr),
+      healthMonitor(nullptr),
+      userManager(nullptr),
+      authManager(nullptr),
+      protocolManager(nullptr) {
     
-    // 初始化子系统指针
-    webConfig = new WebConfigManager();
-    network = new NetworkManager(webConfig->getWebServer());
-    ota = new OTAManager(webConfig->getWebServer());
-    taskManager = new TaskManager();
-    healthMonitor = new HealthMonitor();
-    userManager = new UserManager();
-    authManager = new AuthManager();
-    protocolManager = new ProtocolManager();
+    // 设置单例实例
+    if (instance == nullptr) {
+        instance = this;
+    }
 }
 
-// 类中定义的析构函数，用于释放函数对象占用的资源
+// 析构函数
 FastBeeFramework::~FastBeeFramework() {
     shutdown();
     
-    delete network;
-    delete webConfig;
-    delete ota;
-    delete taskManager;
-    delete healthMonitor;
-    delete userManager;
-    delete authManager;
-    delete protocolManager;
+    // 清理子系统，按创建顺序反向清理
+    if (protocolManager) {
+        delete protocolManager;
+        protocolManager = nullptr;
+    }
+    
+    if (authManager) {
+        delete authManager;
+        authManager = nullptr;
+    }
+    
+    if (userManager) {
+        delete userManager;
+        userManager = nullptr;
+    }
+    
+    if (healthMonitor) {
+        delete healthMonitor;
+        healthMonitor = nullptr;
+    }
+    
+    if (taskManager) {
+        delete taskManager;
+        taskManager = nullptr;
+    }
+    
+    if (ota) {
+        delete ota;
+        ota = nullptr;
+    }
+    
+    if (webConfig) {
+        delete webConfig;
+        webConfig = nullptr;
+    }
+    
+    if (network) {
+        delete network;
+        network = nullptr;
+    }
+    
+    // 最后删除server，因为其他管理器可能还在使用
+    if (server) {
+        delete server;
+        server = nullptr;
+    }
+    
+    // 清理单例实例
+    if (instance == this) {
+        instance = nullptr;
+    }
 }
 
+// 获取单例实例
+FastBeeFramework* FastBeeFramework::getInstance() {
+    if (instance == nullptr) {
+        instance = new FastBeeFramework();
+    }
+    return instance;
+}
+
+// 初始化框架
 bool FastBeeFramework::initialize() {
     if (systemInitialized) {
         LOG_WARNING("Framework already initialized");
         return true;
-    }    
+    }
+    
     Serial.println("Initializing FastBee IoT Platform...");
-
-    // 初始化配置存储（littleFS和PreferenceS)
+    
+    // 步骤1: 初始化配置存储
     if (!ConfigStorage::initialize()) {
         Serial.println("Failed to initialize config storage!");
         return false;
     }
     Serial.println("Config storage system initialized");
     
-    // 初始化日志,使用宏定义（更简洁）
-    if(!LOGGER.initialize()){
+    // 步骤2: 初始化日志系统
+    if (!LOGGER.initialize()) {
         Serial.println("Failed to initialize logger system!");
         return false;
     }
     LOGGER.setLogLevel(LOG_DEBUG);
     LOG_INFO("Logger system initialized");
-
     
-    // 初始化各个子系统
-    if (!network->initialize()) {
-        LOG_ERROR("Failed to initialize network");
+    // 步骤3: 创建HTTP服务器
+    server = new AsyncWebServer(80);
+    if (!server) {
+        LOG_ERROR("Failed to create HTTP server");
         return false;
     }
-
-    if (!webConfig->initialize()) {
-        LOG_ERROR("Failed to initialize web config");
+    LOG_INFO("HTTP server created");
+    
+    // 步骤4: 初始化网络管理器
+    network = new NetworkManager(server);
+    if (!network || !network->initialize()) {
+        LOG_ERROR("Failed to initialize network manager");
         return false;
     }
-
-    // 初始化认证管理器
-    if (!authManager->initialize()) {
+    LOG_INFO("Network manager initialized");
+    
+    // 步骤5: 初始化Web配置管理器
+    webConfig = new WebConfigManager(server);
+    if (!webConfig || !webConfig->initialize()) {
+        LOG_ERROR("Failed to initialize web config manager");
+        return false;
+    }
+    LOG_INFO("Web config manager initialized");
+    
+    // 步骤6: 初始化认证管理器
+    authManager = new AuthManager();
+    if (!authManager || !authManager->initialize()) {
         LOG_ERROR("Failed to initialize auth manager!");
         return false;
     }
+    LOG_INFO("Auth manager initialized");
     
-    if (!ota->initialize()) {
+    // 步骤7: 初始化OTA管理器
+    ota = new OTAManager(server);
+    if (!ota || !ota->initialize()) {
         LOG_ERROR("Failed to initialize OTA manager");
         return false;
     }
+    LOG_INFO("OTA manager initialized");
     
-    if (!taskManager->initialize()) {
+    // 步骤8: 初始化任务管理器
+    taskManager = new TaskManager();
+    if (!taskManager || !taskManager->initialize()) {
         LOG_ERROR("Failed to initialize task manager");
         return false;
     }
+    LOG_INFO("Task manager initialized");
     
-    if (!healthMonitor->initialize()) {
+    // 步骤9: 初始化健康监控器
+    healthMonitor = new HealthMonitor();
+    if (!healthMonitor || !healthMonitor->initialize()) {
         LOG_ERROR("Failed to initialize health monitor");
         return false;
     }
+    LOG_INFO("Health monitor initialized");
     
-    if (!userManager->initialize()) {
+    // 步骤10: 初始化用户管理器
+    userManager = new UserManager();
+    if (!userManager || !userManager->initialize()) {
         LOG_ERROR("Failed to initialize user manager");
         return false;
     }
+    LOG_INFO("User manager initialized");
     
-    if (!protocolManager->initialize()) {
+    // 步骤11: 初始化协议管理器
+    protocolManager = new ProtocolManager();
+    if (!protocolManager || !protocolManager->initialize()) {
         LOG_ERROR("Failed to initialize protocol manager");
         return false;
     }
+    LOG_INFO("Protocol manager initialized");
     
-    // 添加系统任务
-    taskManager->addTask("health_check", [](void* param) {
-        FastBeeFramework* framework = (FastBeeFramework*)param;
-        framework->healthMonitor->update();
-    }, this, 30000); // 每30秒检查一次
+    // 步骤12: 设置HTTP服务器路由
+    setupServerRoutes();
     
-    taskManager->addTask("web_client_handler", [](void* param) {
-        WebConfigManager* webConfig = (WebConfigManager*)param;
-        webConfig->handleClient();
-    }, webConfig, 100); // 每100ms处理Web客户端
+    // 步骤13: 启动HTTP服务器
+    server->begin();
+    LOG_INFO("HTTP server started on port 80");
+    
+    // 步骤14: 添加系统任务
+    if (!addSystemTasks()) {
+        LOG_WARNING("Failed to add some system tasks");
+    }
+    
+    // 步骤15: 检查系统健康状态
+    if (!healthMonitor->isSystemHealthy()) {
+        LOG_WARNING("System health check initial warning: " + healthMonitor->getHealthReport());
+    }
     
     systemInitialized = true;
     LOG_INFO("FastBee IoT Platform initialized successfully");
+    LOG_INFO("Device ready for operation");
     
     return true;
 }
 
+// 设置HTTP服务器路由
+void FastBeeFramework::setupServerRoutes() {
+    if (!server) {
+        LOG_ERROR("Cannot setup routes: HTTP server not initialized");
+        return;
+    }
+    
+    // 健康检查端点
+    server->on("/api/health", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        handleHealthCheck(request);
+    });
+    
+    // 系统信息端点
+    server->on("/api/system/info", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        handleSystemInfo(request);
+    });
+    
+    // 重启端点
+    server->on("/api/system/restart", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        handleSystemRestart(request);
+    });
+    
+    LOG_INFO("HTTP server routes configured");
+}
+
+// 添加系统任务
+bool FastBeeFramework::addSystemTasks() {
+    if (!taskManager) {
+        LOG_ERROR("Task manager not initialized");
+        return false;
+    }
+    
+    // 健康检查任务（每30秒）
+    if (!taskManager->addTask("health_check", [](void* param) {
+        FastBeeFramework* framework = (FastBeeFramework*)param;
+        if (framework && framework->healthMonitor) {
+            framework->healthMonitor->update();
+            
+            // 定期报告健康状态
+            static unsigned long lastReport = 0;
+            unsigned long now = millis();
+            if (now - lastReport > 300000) { // 每5分钟报告一次
+                if (!framework->healthMonitor->isSystemHealthy()) {
+                    LOG_WARNING("System health check: " + framework->healthMonitor->getHealthReport());
+                } else {
+                    LOG_DEBUG("System health check: OK");
+                }
+                lastReport = now;
+            }
+        }
+    }, this, 30000)) {
+        LOG_ERROR("Failed to add health check task");
+        return false;
+    }
+    
+    // Web客户端处理任务（每100ms）
+    if (!taskManager->addTask("web_client_handler", [](void* param) {
+        // 空任务，由AsyncWebServer自动处理
+        // 这里可以添加额外的Web客户端处理逻辑
+    }, nullptr, 100)) {
+        LOG_WARNING("Failed to add web client handler task");
+        // 这个任务不是关键的，所以不返回错误
+    }
+    
+    // 网络状态更新任务（每5秒）
+    if (!taskManager->addTask("network_update", [](void* param) {
+        FastBeeFramework* framework = (FastBeeFramework*)param;
+        if (framework && framework->network) {
+            framework->network->update();
+        }
+    }, this, 5000)) {
+        LOG_WARNING("Failed to add network update task");
+    }
+    
+    // 内存监控任务（每60秒）
+    if (!taskManager->addTask("memory_monitor", [](void* param) {
+        static uint32_t lastHeap = 0;
+        uint32_t currentHeap = ESP.getFreeHeap();
+        
+        if (lastHeap > 0) {
+            int32_t diff = currentHeap - lastHeap;
+            if (abs(diff) > 1024) { // 变化超过1KB时记录
+                LOG_DEBUG("Memory: " + String(currentHeap / 1024) + "KB free" + 
+                         (diff > 0 ? " (+" : " (") + String(diff) + " bytes)");
+            }
+        }
+        lastHeap = currentHeap;
+    }, nullptr, 60000)) {
+        LOG_WARNING("Failed to add memory monitor task");
+    }
+    
+    LOG_INFO("System tasks added");
+    return true;
+}
+
+// 运行框架主循环
 void FastBeeFramework::run() {
     if (!systemInitialized) {
+        LOG_ERROR("Framework not initialized, cannot run");
         return;
     }
     
     // 执行任务调度
-    taskManager->run();
+    if (taskManager) {
+        taskManager->run();
+    }
     
     // 定期健康检查（除了任务调度中的检查外）
     unsigned long currentTime = millis();
     if (currentTime - lastHealthCheck > 60000) { // 每分钟额外检查一次
-        SystemHealth health = healthMonitor->getHealthStatus();
-        if (!healthMonitor->isSystemHealthy()) {
-            LOG_WARNING("System health check failed: " + healthMonitor->getHealthReport());
+        if (healthMonitor) {
+            SystemHealth health = healthMonitor->getHealthStatus();
+            if (!healthMonitor->isSystemHealthy()) {
+                LOG_WARNING("Periodic health check: " + healthMonitor->getHealthReport());
+            }
         }
         lastHealthCheck = currentTime;
     }
+    
+    // 检查是否需要重启（例如在OTA更新后）
+    checkForRestart();
 }
 
+// 处理健康检查请求
+void FastBeeFramework::handleHealthCheck(AsyncWebServerRequest* request) {
+    if (!healthMonitor) {
+        request->send(500, "application/json", "{\"error\": \"Health monitor not available\"}");
+        return;
+    }
+    
+    SystemHealth health = healthMonitor->getHealthStatus();
+    String report = healthMonitor->getHealthReport();
+    
+    DynamicJsonDocument doc(512);
+    doc["status"] = healthMonitor->isSystemHealthy() ? "healthy" : "unhealthy";
+    doc["uptime"] = millis();
+    doc["free_heap"] = ESP.getFreeHeap();
+    doc["min_free_heap"] = ESP.getMinFreeHeap();
+    doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
+    doc["health_report"] = report;
+    
+    String response;
+    serializeJson(doc, response);
+    request->send(200, "application/json", response);
+}
+
+// 处理系统信息请求
+void FastBeeFramework::handleSystemInfo(AsyncWebServerRequest* request) {
+    DynamicJsonDocument doc(1024);
+    
+    // 基础信息
+    doc["device_name"] = "FastBee Device";
+    doc["firmware_version"] = "1.0.0";
+    doc["build_date"] = __DATE__ " " __TIME__;
+    doc["sdk_version"] = ESP.getSdkVersion();
+    
+    uint64_t chipid = ESP.getEfuseMac();
+    char chipidStr[13];
+    snprintf(chipidStr, sizeof(chipidStr), "%04X%08X", 
+             (uint16_t)(chipid >> 32), (uint32_t)chipid);
+    doc["chip_id"] = String(chipidStr);
+    
+    doc["chip_revision"] = ESP.getChipRevision();
+    doc["cpu_freq_mhz"] = ESP.getCpuFreqMHz();
+    doc["flash_size"] = ESP.getFlashChipSize();
+    doc["flash_speed"] = ESP.getFlashChipSpeed();
+    
+    // 内存信息
+    doc["free_heap"] = ESP.getFreeHeap();
+    doc["min_free_heap"] = ESP.getMinFreeHeap();
+    doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
+    doc["heap_fragmentation"] = ESP.getHeapSize();
+    doc["psram_size"] = ESP.getPsramSize();
+    doc["free_psram"] = ESP.getFreePsram();
+    
+    // 网络信息
+    if (network) {
+        NetworkStatusInfo netInfo = network->getStatusInfo();
+        JsonObject networkObj = doc.createNestedObject("network");
+        networkObj["status"] = static_cast<uint8_t>(netInfo.status);
+        networkObj["ssid"] = netInfo.ssid;
+        networkObj["ip_address"] = netInfo.ipAddress;
+        networkObj["mac_address"] = netInfo.macAddress;
+        networkObj["rssi"] = netInfo.rssi;
+        networkObj["internet_available"] = netInfo.internetAvailable;
+    }
+    
+    // 系统状态
+    doc["system_initialized"] = systemInitialized;
+    doc["uptime_ms"] = millis();
+    doc["restart_count"] = 0; // 需要从EEPROM或Preferences读取
+    esp_reset_reason_t reason = esp_reset_reason();
+    const char* reasonStr;
+    switch(reason) {
+        case ESP_RST_POWERON: reasonStr = "Power On"; break;
+        case ESP_RST_SW: reasonStr = "Software Reset"; break;
+        case ESP_RST_PANIC: reasonStr = "Exception/Panic"; break;
+        case ESP_RST_INT_WDT: reasonStr = "Interrupt Watchdog"; break;
+        case ESP_RST_TASK_WDT: reasonStr = "Task Watchdog"; break;
+        case ESP_RST_WDT: reasonStr = "Other Watchdog"; break;
+        case ESP_RST_DEEPSLEEP: reasonStr = "Deep Sleep"; break;
+        case ESP_RST_BROWNOUT: reasonStr = "Brownout"; break;
+        case ESP_RST_SDIO: reasonStr = "SDIO"; break;
+        default: reasonStr = "Unknown";
+    }
+    doc["last_restart_reason"] = reasonStr;
+    
+    String response;
+    serializeJson(doc, response);
+    request->send(200, "application/json", response);
+}
+
+// 处理系统重启请求
+void FastBeeFramework::handleSystemRestart(AsyncWebServerRequest* request) {
+    LOG_WARNING("System restart requested via API");
+    
+    // 发送响应
+    request->send(200, "application/json", "{\"message\": \"System will restart in 3 seconds\"}");
+    
+    // 延迟重启，让客户端有时间收到响应
+    delay(3000);
+    
+    LOG_INFO("Restarting system...");
+    ESP.restart();
+}
+
+// 检查是否需要重启
+void FastBeeFramework::checkForRestart() {
+    // 这里可以添加重启条件检查
+    // 例如：内存过低、运行时间过长等
+    static unsigned long lastRestartCheck = 0;
+    unsigned long currentTime = millis();
+    
+    if (currentTime - lastRestartCheck > 3600000) { // 每小时检查一次
+        uint32_t freeHeap = ESP.getFreeHeap();
+        if (freeHeap < 10240) { // 如果可用内存低于10KB
+            LOG_ERROR("Low memory detected: " + String(freeHeap) + " bytes free, restarting...");
+            delay(1000);
+            ESP.restart();
+        }
+        lastRestartCheck = currentTime;
+    }
+}
+
+// 关闭框架
 void FastBeeFramework::shutdown() {
     if (!systemInitialized) {
         return;
@@ -155,12 +481,67 @@ void FastBeeFramework::shutdown() {
     
     LOG_INFO("Shutting down FastBee IoT Platform...");
     
-    // 关闭各个子系统
-    protocolManager->shutdown();
-    userManager->saveUsersToConfig();
-    webConfig->shutdown();
-    network->disconnect();
+    // 停止所有任务
+    if (taskManager) {
+        // TaskManager 没有 stopAllTasks 方法，需要实现或忽略
+        LOG_WARNING("TaskManager::stopAllTasks() not implemented");
+    }
+    
+    // 关闭各个子系统（按依赖顺序反向关闭）
+    if (protocolManager) {
+        protocolManager->shutdown();
+    }
+    
+    if (userManager) {
+        userManager->saveUsersToConfig();
+    }
+    
+    if (authManager) {
+        // AuthManager 没有 shutdown 方法，需要实现或忽略
+        LOG_WARNING("AuthManager::shutdown() not implemented");
+    }
+    
+    if (webConfig) {
+        webConfig->shutdown();
+    }
+    
+    if (ota) {
+        // OTA管理器没有shutdown方法
+    }
+    
+    if (network) {
+        network->disconnect();
+    }
+    
+    if (healthMonitor) {
+        // 健康监控器没有shutdown方法
+    }
+    
+    // 停止HTTP服务器
+    if (server) {
+        // AsyncWebServer没有stop方法，我们只需要确保不再处理请求
+    }
     
     systemInitialized = false;
     LOG_INFO("FastBee IoT Platform shutdown complete");
+}
+
+// 获取子系统指针
+NetworkManager* FastBeeFramework::getNetworkManager() const { return network; }
+WebConfigManager* FastBeeFramework::getWebConfigManager() const { return webConfig; }
+OTAManager* FastBeeFramework::getOTAManager() const { return ota; }
+TaskManager* FastBeeFramework::getTaskManager() const { return taskManager; }
+HealthMonitor* FastBeeFramework::getHealthMonitor() const { return healthMonitor; }
+UserManager* FastBeeFramework::getUserManager() const { return userManager; }
+AuthManager* FastBeeFramework::getAuthManager() const { return authManager; }
+ProtocolManager* FastBeeFramework::getProtocolManager() const { return protocolManager; }
+
+// 检查系统是否已初始化
+bool FastBeeFramework::isInitialized() const {
+    return systemInitialized;
+}
+
+// 获取系统运行时间
+unsigned long FastBeeFramework::getUptime() const {
+    return millis();
 }

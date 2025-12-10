@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FB100设备管理</title>
+    <title>FastBee设备配置管理</title>
+    <link rel="icon" href="./assets/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="./css/main.css">
     <script src="./js/axios.min.js"></script>
 </head>
@@ -12,8 +13,8 @@
     <div id="login-page" class="login-container">
         <div class="login-card">
             <div class="login-logo">
-                <div class="icon">FB</div>
-                <h1 class="login-title">FB-E100设备管理</h1>
+                <div class="icon"><img src="./assets/logo.png"></div>
+                <h1 class="login-title">设备配置管理</h1>
             </div>
             
             <form id="login-form">
@@ -26,12 +27,20 @@
                     <label class="form-label" for="password">密码</label>
                     <input type="password" id="password" class="form-control" placeholder="请输入密码" required>
                 </div>
+
+                <div class="form-options">
+                        <label class="checkbox">
+                            <input type="checkbox" id="remember-me">
+                            <span>记住我</span>
+                        </label>
+                        <a href="www.fastbee.cn" class="forgot-password">蜂信物联>></a>
+                    </div>
                 
                 <button type="submit" class="btn btn-block">登录系统</button>
             </form>
             
             <div class="copyright">
-                © 2023 FastBee物联网平台
+                © 2025 FastBee物联网平台
             </div>
         </div>
     </div>
@@ -41,7 +50,7 @@
         <!-- 侧边栏 -->
         <div class="sidebar">
             <div class="sidebar-header">
-                <h2>FB100设备管理</h2>
+                <h2>设备管理</h2>
             </div>
             
             <div class="sidebar-menu">

@@ -6,10 +6,10 @@
  */
 
 #include "systems/TaskManager.h"
-#include <core/ConfigDefines.h>
+#include <core/SystemConstants.h>
 
 TaskManager::TaskManager() {
-    tasks.reserve(MAX_TASKS);
+    tasks.reserve(TaskScheduler::MAX_TASKS);
 }
 
 bool TaskManager::initialize() {
@@ -24,14 +24,14 @@ bool TaskManager::initialize() {
     // - 设置任务管理器状态
     
     Serial.println("Task Manager: Initialization completed");
-    Serial.printf("Task Manager: Capacity for %d tasks\n", MAX_TASKS);
+    Serial.printf("Task Manager: Capacity for %d tasks\n", TaskScheduler::MAX_TASKS);
     
     return true;
 }
 
 bool TaskManager::addTask(const String& name, TaskFunction func, void* param, 
                          unsigned long interval, bool enabled) {
-    if (tasks.size() >= MAX_TASKS) {
+    if (tasks.size() >= TaskScheduler::MAX_TASKS) {
         return false;
     }
     

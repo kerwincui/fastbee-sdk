@@ -52,18 +52,8 @@ body {
     margin-bottom: 25px;
 }
 
-.login-logo .icon {
-    width: 60px;
-    height: 60px;
-    margin: 0 auto 15px;
-    background-color: var(--primary);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-size: 24px;
-    font-weight: bold;
+.login-logo .icon img {
+    border-radius:10px;
 }
 
 .login-title {
@@ -550,7 +540,7 @@ body {
 /* 版权信息 */
 .copyright {
     text-align: center;
-    padding: 20px;
+    padding: 10px;
     color: var(--gray);
     font-size: 12px;
     border-top: 1px solid #eee;
@@ -590,4 +580,32 @@ body {
 .log-error {
     background-color: #fde8e8;
     color: var(--danger);
+}
+
+.form-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.checkbox input {
+    width: auto;
+}
+
+.forgot-password {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.forgot-password:hover {
+    color:#0446aa;
 }

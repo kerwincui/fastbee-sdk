@@ -6,8 +6,8 @@
  */
 
 #include "systems/ConfigStorage.h"
-#include "core/ConfigDefines.h"
 #include <LittleFS.h>
+#include <core/SystemConstants.h>
 
 // 静态成员初始化
 ConfigStorage* ConfigStorage::instance = nullptr;
@@ -17,7 +17,7 @@ ConfigStorage::ConfigStorage() {
 }
 
 bool ConfigStorage::initializeInternal() {
-    bool success = prefs.begin(PREFERENCES_NAMESPACE, false);
+    bool success = prefs.begin(Storage::PREFERENCES_NAMESPACE, false);
     if (!success) {
         Serial.println("Failed to initialize Preferences");
         return false;

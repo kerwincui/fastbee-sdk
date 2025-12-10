@@ -1,10 +1,8 @@
 // axios全局配置
-axios.defaults.baseURL = 'http://fastbee.local';
+axios.defaults.baseURL = 'http://192.168.1.10';
 axios.defaults.timeout = 3000; // 5秒超时
-axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
 // 如果需要，可以设置每次请求默认携带的参数或认证信息
-// axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
  // 1. 配置请求拦截器[citation:1]
 axios.interceptors.request.use(
@@ -16,7 +14,9 @@ axios.interceptors.request.use(
         // const token = localStorage.getItem('auth_token');
         // if (token) config.headers.Authorization = `Bearer ${token}`;
         const cookie = localStorage.getItem('Cookie');
-        if (cookie) config.headers.Authorization = `${cookie}`;
+        if (cookie) config.headers.Authorization = `bear 123456`;
+        config.headers.Cookie = "fastbee_session=authenticated"
+        config.withCredentials = true
         return config; // 必须返回配置对象[citation:2]
     },
     function (error) {
@@ -63,7 +63,7 @@ document.getElementById('login-form').addEventListener('submit', async function(
     e.preventDefault();
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
-    // const rememberMe = document.getElementById('remember-me').checked;
+    const rememberMe = document.getElementById('remember-me').checked;
     
     // 简单验证
     if (!username || !password) {
@@ -83,7 +83,7 @@ document.getElementById('login-form').addEventListener('submit', async function(
         password: password
     })
     ).then(response => {
-        console.log('登录成功', response);
+        console.log('登录请求', response);
         if(response.status==1){
             // 认证成功
             systemState.isAuthenticated = true;
@@ -94,15 +94,15 @@ document.getElementById('login-form').addEventListener('submit', async function(
             };
             
             // 保存登录状态
-            // if (rememberMe) {
-            //     localStorage.setItem('rememberMe', 'true');
-            //     localStorage.setItem('username', username);
-            //     localStorage.setItem('password', password);
-            // } else {
-            //     localStorage.removeItem('rememberMe');
-            //     localStorage.removeItem('username');
-            //     localStorage.removeItem('password');
-            // }
+            if (rememberMe) {
+                localStorage.setItem('rememberMe', 'true');
+                localStorage.setItem('username', username);
+                localStorage.setItem('password', password);
+            } else {
+                localStorage.removeItem('rememberMe');
+                localStorage.removeItem('username');
+                localStorage.removeItem('password');
+            }
             
             // 保存会话
             sessionStorage.setItem('userRole', 'ADMIN');
@@ -124,6 +124,19 @@ document.getElementById('login-form').addEventListener('submit', async function(
     });
 
 });
+
+// 检查自动登录
+function checkAutoLogin() {
+    const rememberMe = localStorage.getItem('rememberMe');
+    const savedUsername = localStorage.getItem('username');
+    const savedPassowrd = localStorage.getItem('password');
+    
+    if (rememberMe === 'true' && savedUsername) {
+        document.getElementById('username').value = savedUsername;
+        document.getElementById('password').value = savedPassowrd;
+        document.getElementById('remember-me').checked = true;
+    }
+}
 
 
 // 菜单切换功能

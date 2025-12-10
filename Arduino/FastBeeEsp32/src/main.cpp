@@ -1,20 +1,27 @@
-#include "Core/FastBeeFramework.h"
+// main.cpp
+#include "core/FastBeeFramework.h"
 
-FastBeeFramework fastBee;
+FastBeeFramework* framework;
 
 void setup() {
     Serial.begin(115200);
+    delay(1000);
     
-    if (!fastBee.initialize()) {
+    // 获取框架实例并初始化
+    framework = FastBeeFramework::getInstance();
+    
+    if (!framework->initialize()) {
         Serial.println("Failed to initialize FastBee framework!");
-        while(1) { delay(1000); }
+        while (1) {
+            delay(1000);
+        }
     }
-    
-    Serial.println("FastBee IoT Platform started successfully");
-    Serial.println("Copyright © FastBee IoT Platform");
 }
 
 void loop() {
-    fastBee.run();
-    delay(10);       // 防止Watchdog触发，短暂延迟避免占用过多cpu
+    // 运行框架主循环
+    framework->run();
+    
+    // 可以在这里添加用户自定义代码
+    delay(10); // 让出CPU时间
 }
