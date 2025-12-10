@@ -24,8 +24,7 @@
       "name": "AsyncTCP",
       "version": "^3.4.9",
       "platforms": [
-        "espressif32",
-        "libretiny"
+        "espressif32"
       ]
     }
   ],
