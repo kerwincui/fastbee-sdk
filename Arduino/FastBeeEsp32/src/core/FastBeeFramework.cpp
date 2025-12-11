@@ -115,7 +115,6 @@ bool FastBeeFramework::initialize() {
         LOG_WARNING("Framework already initialized");
         return true;
     }
-    
     Serial.println("Initializing FastBee IoT Platform...");
     
     // 步骤1: 初始化配置存储
@@ -124,6 +123,12 @@ bool FastBeeFramework::initialize() {
         return false;
     }
     Serial.println("Config storage system initialized");
+
+    // 初始化文件系统
+    FileUtils::initialize();
+
+    // 列出文件系统内容（调试用）
+    FileUtils::listAllFiles("/");
     
     // 步骤2: 初始化日志系统
     if (!LOGGER.initialize()) {
@@ -205,19 +210,12 @@ bool FastBeeFramework::initialize() {
     }
     LOG_INFO("Protocol manager initialized");
     
-    // 步骤12: 设置HTTP服务器路由
-    setupServerRoutes();
-    
-    // 步骤13: 启动HTTP服务器
-    server->begin();
-    LOG_INFO("HTTP server started on port 80");
-    
-    // 步骤14: 添加系统任务
+    // 步骤12: 添加系统任务
     if (!addSystemTasks()) {
         LOG_WARNING("Failed to add some system tasks");
     }
     
-    // 步骤15: 检查系统健康状态
+    // 步骤13: 检查系统健康状态
     if (!healthMonitor->isSystemHealthy()) {
         LOG_WARNING("System health check initial warning: " + healthMonitor->getHealthReport());
     }
@@ -227,31 +225,6 @@ bool FastBeeFramework::initialize() {
     LOG_INFO("Device ready for operation");
     
     return true;
-}
-
-// 设置HTTP服务器路由
-void FastBeeFramework::setupServerRoutes() {
-    if (!server) {
-        LOG_ERROR("Cannot setup routes: HTTP server not initialized");
-        return;
-    }
-    
-    // 健康检查端点
-    server->on("/api/health", HTTP_GET, [this](AsyncWebServerRequest* request) {
-        handleHealthCheck(request);
-    });
-    
-    // 系统信息端点
-    server->on("/api/system/info", HTTP_GET, [this](AsyncWebServerRequest* request) {
-        handleSystemInfo(request);
-    });
-    
-    // 重启端点
-    server->on("/api/system/restart", HTTP_POST, [this](AsyncWebServerRequest* request) {
-        handleSystemRestart(request);
-    });
-    
-    LOG_INFO("HTTP server routes configured");
 }
 
 // 添加系统任务
@@ -278,6 +251,8 @@ bool FastBeeFramework::addSystemTasks() {
                 }
                 lastReport = now;
             }
+        }else{
+            LOG_DEBUG("framework或者healthMonitor不存在");
         }
     }, this, 30000)) {
         LOG_ERROR("Failed to add health check task");
@@ -352,109 +327,6 @@ void FastBeeFramework::run() {
     checkForRestart();
 }
 
-// 处理健康检查请求
-void FastBeeFramework::handleHealthCheck(AsyncWebServerRequest* request) {
-    if (!healthMonitor) {
-        request->send(500, "application/json", "{\"error\": \"Health monitor not available\"}");
-        return;
-    }
-    
-    SystemHealth health = healthMonitor->getHealthStatus();
-    String report = healthMonitor->getHealthReport();
-    
-    DynamicJsonDocument doc(512);
-    doc["status"] = healthMonitor->isSystemHealthy() ? "healthy" : "unhealthy";
-    doc["uptime"] = millis();
-    doc["free_heap"] = ESP.getFreeHeap();
-    doc["min_free_heap"] = ESP.getMinFreeHeap();
-    doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
-    doc["health_report"] = report;
-    
-    String response;
-    serializeJson(doc, response);
-    request->send(200, "application/json", response);
-}
-
-// 处理系统信息请求
-void FastBeeFramework::handleSystemInfo(AsyncWebServerRequest* request) {
-    DynamicJsonDocument doc(1024);
-    
-    // 基础信息
-    doc["device_name"] = "FastBee Device";
-    doc["firmware_version"] = "1.0.0";
-    doc["build_date"] = __DATE__ " " __TIME__;
-    doc["sdk_version"] = ESP.getSdkVersion();
-    
-    uint64_t chipid = ESP.getEfuseMac();
-    char chipidStr[13];
-    snprintf(chipidStr, sizeof(chipidStr), "%04X%08X", 
-             (uint16_t)(chipid >> 32), (uint32_t)chipid);
-    doc["chip_id"] = String(chipidStr);
-    
-    doc["chip_revision"] = ESP.getChipRevision();
-    doc["cpu_freq_mhz"] = ESP.getCpuFreqMHz();
-    doc["flash_size"] = ESP.getFlashChipSize();
-    doc["flash_speed"] = ESP.getFlashChipSpeed();
-    
-    // 内存信息
-    doc["free_heap"] = ESP.getFreeHeap();
-    doc["min_free_heap"] = ESP.getMinFreeHeap();
-    doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
-    doc["heap_fragmentation"] = ESP.getHeapSize();
-    doc["psram_size"] = ESP.getPsramSize();
-    doc["free_psram"] = ESP.getFreePsram();
-    
-    // 网络信息
-    if (network) {
-        NetworkStatusInfo netInfo = network->getStatusInfo();
-        JsonObject networkObj = doc.createNestedObject("network");
-        networkObj["status"] = static_cast<uint8_t>(netInfo.status);
-        networkObj["ssid"] = netInfo.ssid;
-        networkObj["ip_address"] = netInfo.ipAddress;
-        networkObj["mac_address"] = netInfo.macAddress;
-        networkObj["rssi"] = netInfo.rssi;
-        networkObj["internet_available"] = netInfo.internetAvailable;
-    }
-    
-    // 系统状态
-    doc["system_initialized"] = systemInitialized;
-    doc["uptime_ms"] = millis();
-    doc["restart_count"] = 0; // 需要从EEPROM或Preferences读取
-    esp_reset_reason_t reason = esp_reset_reason();
-    const char* reasonStr;
-    switch(reason) {
-        case ESP_RST_POWERON: reasonStr = "Power On"; break;
-        case ESP_RST_SW: reasonStr = "Software Reset"; break;
-        case ESP_RST_PANIC: reasonStr = "Exception/Panic"; break;
-        case ESP_RST_INT_WDT: reasonStr = "Interrupt Watchdog"; break;
-        case ESP_RST_TASK_WDT: reasonStr = "Task Watchdog"; break;
-        case ESP_RST_WDT: reasonStr = "Other Watchdog"; break;
-        case ESP_RST_DEEPSLEEP: reasonStr = "Deep Sleep"; break;
-        case ESP_RST_BROWNOUT: reasonStr = "Brownout"; break;
-        case ESP_RST_SDIO: reasonStr = "SDIO"; break;
-        default: reasonStr = "Unknown";
-    }
-    doc["last_restart_reason"] = reasonStr;
-    
-    String response;
-    serializeJson(doc, response);
-    request->send(200, "application/json", response);
-}
-
-// 处理系统重启请求
-void FastBeeFramework::handleSystemRestart(AsyncWebServerRequest* request) {
-    LOG_WARNING("System restart requested via API");
-    
-    // 发送响应
-    request->send(200, "application/json", "{\"message\": \"System will restart in 3 seconds\"}");
-    
-    // 延迟重启，让客户端有时间收到响应
-    delay(3000);
-    
-    LOG_INFO("Restarting system...");
-    ESP.restart();
-}
-
 // 检查是否需要重启
 void FastBeeFramework::checkForRestart() {
     // 这里可以添加重启条件检查
@@ -483,8 +355,7 @@ void FastBeeFramework::shutdown() {
     
     // 停止所有任务
     if (taskManager) {
-        // TaskManager 没有 stopAllTasks 方法，需要实现或忽略
-        LOG_WARNING("TaskManager::stopAllTasks() not implemented");
+        taskManager->stopAllTasks();
     }
     
     // 关闭各个子系统（按依赖顺序反向关闭）

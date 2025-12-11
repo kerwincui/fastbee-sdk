@@ -211,7 +211,7 @@ bool NetworkManager::loadNetworkConfig() {
         // 域名配置
         wifiConfig.customDomain = preferences.getString("custom_domain", CUSTOM_DOMAIN);
         wifiConfig.enableMDNS = preferences.getBool("enable_mdns", true);
-        wifiConfig.enableDNS = preferences.getBool("enable_dns", true);
+        wifiConfig.enableDNS = preferences.getBool("enable_dns", false);
 
         LOG_INFO("NetworkManager: Network configuration loaded successfully");
         return true;

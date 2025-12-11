@@ -79,7 +79,11 @@ public:
      */
     unsigned long getUptime() const;
     
-    // 获取子系统指针
+    // 获取子系统指针（提供各个子模块的统一访问入口，其他模块使用从入口调用，示例如下：）
+    // FastBeeFramework* myFramework = FastBeeFramework::getInstance();
+    // if (!myFramework->getHealthMonitor()->isSystemHealthy()) {
+    //     处理异常
+    // }
     NetworkManager* getNetworkManager() const;
     WebConfigManager* getWebConfigManager() const;
     OTAManager* getOTAManager() const;
@@ -91,11 +95,7 @@ public:
     
 private:
     // 私有方法
-    void setupServerRoutes();
     bool addSystemTasks();
-    void handleHealthCheck(AsyncWebServerRequest* request);
-    void handleSystemInfo(AsyncWebServerRequest* request);
-    void handleSystemRestart(AsyncWebServerRequest* request);
     void checkForRestart();
     
     // 静态实例

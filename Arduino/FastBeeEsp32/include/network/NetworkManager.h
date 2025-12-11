@@ -39,8 +39,8 @@ enum class NetworkStatus {
 // WiFi配置结构体
 struct WiFiConfig {
     // 基本配置
-    WiFiMode mode = WiFiMode::AP_STA;
-    String deviceName;
+    WiFiMode mode = WiFiMode::STA_ONLY;
+    String deviceName = "FBE100368MQTT";
     
     // AP配置
     String apSSID;
@@ -50,8 +50,8 @@ struct WiFiConfig {
     uint8_t apMaxConnections = 4;
     
     // STA配置
-    String staSSID;
-    String staPassword;
+    String staSSID = "CMCC-7mnN";;
+    String staPassword = "eb66bcm9";
     IPConfigType ipConfigType = IPConfigType::DHCP;
     
     // 静态IP配置
@@ -67,9 +67,9 @@ struct WiFiConfig {
     uint8_t maxReconnectAttempts = 5;    // 最大重连尝试次数
     
     // 域名配置
-    String customDomain;
+    String customDomain ="fasebee";
     bool enableMDNS = true;
-    bool enableDNS = true;
+    bool enableDNS = false;
 };
 
 // 网络状态信息结构体

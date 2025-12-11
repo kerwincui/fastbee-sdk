@@ -4,6 +4,7 @@
 #include <vector>
 #include <Arduino.h>
 #include <LittleFS.h>
+#include <ArduinoJson.h>
 
 struct FileInfo {
     String name;
@@ -15,11 +16,6 @@ struct FileInfo {
 
 class FileUtils {
 public:
-    // 禁止实例化，所有方法都是静态的
-    FileUtils() = delete;
-    FileUtils(const FileUtils&) = delete;
-    FileUtils& operator=(const FileUtils&) = delete;
-    
     // 初始化文件系统
     static bool initialize(bool formatIfFailed = true);
     
@@ -87,8 +83,27 @@ public:
     static String joinPath(const String& base, const String& part);
     static String normalizePath(const String& path);
     
+    // 递归计算文件夹大小（多个实现版本）
+    static size_t calculateFolderSize(const String& folderPath);
+    static size_t calculateFolderSizeOptimized(const String& folderPath); // 使用栈的优化版本
+    
+    // 文件系统监控
+    static String getFileSystemInfoJSON();
+    static void listAllFiles(const String& path = "/", int depth = 0);
+    
 private:
     static bool fsInitialized;
+    
+    // 私有辅助方法
+    static bool recursiveDeleteDirectory(const String& path);
+    static bool recursiveCopyDirectory(const String& source, const String& dest);
+    static void findFilesRecursive(const String& directory, const String& pattern, 
+                                   std::vector<FileInfo>& results, bool recursive);
+    static void listDirectoryRecursive(const String& path, std::vector<FileInfo>& results);
+    static size_t calculateFolderSizeRecursive(const String& folderPath);
+    static void addFileInfoToJson(const String& path, JsonObject& parent);
+    static bool patternMatches(const String& fileName, const String& pattern);
+    static String ensureAbsolutePath(const String& path, const String& baseDir = "/");
 };
 
 #endif

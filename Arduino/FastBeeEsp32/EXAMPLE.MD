@@ -719,3 +719,39 @@ void handleLogin() {
 // 使用文件系统路径
 // String configPath = FileSystem::SYSTEM_CONFIG_FILE;
 ```
+
+
+### 文件系统
+```
+// 计算目录大小
+size_t wwwSize = FileUtils::calculateFolderSize("/www");
+
+// 读取配置文件
+String config = FileUtils::readFile("/config/settings.json");
+
+// 列出目录内容
+std::vector<FileInfo> files = FileUtils::listDirectory("/www", true);
+
+// 读取配置文件
+String config = FileUtils::readFile("/config/settings.json");
+    
+// 检查目录大小
+size_t wwwSize = FileUtils::getDirectorySize("/www");
+Serial.printf("/www 目录大小: %d 字节 (%.2f KB)\n", wwwSize, wwwSize / 1024.0);
+
+// 创建备份
+String backupPath = FileUtils::backupFile("/config/settings.json", "/backup");
+if (!backupPath.isEmpty()) {
+    Serial.printf("创建备份: %s\n", backupPath.c_str());
+}
+
+// 写入日志
+String logMessage = "[" + String(millis()) + "] System started\n";
+FileUtils::appendToFile("/logs/system.log", logMessage);
+
+// 检查存储空间
+float usage = FileUtils::getSpaceUsage();
+if (usage > 0.8) {
+    Serial.println("Warning: Storage space is running low!");
+}
+```

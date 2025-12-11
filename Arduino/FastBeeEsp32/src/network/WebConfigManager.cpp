@@ -8,6 +8,9 @@
 #include "network/WebConfigManager.h"
 #include <esp_system.h> 
 #include <systems/LoggerSystem.h>
+#include <core/FastBeeFramework.h>
+#include "systems/HealthMonitor.h"
+#include <utils/FileUtils.h>
 
 WebConfigManager::WebConfigManager(AsyncWebServer* webServerPtr) : server(webServerPtr){
     isRunning = false;
@@ -23,18 +26,6 @@ bool WebConfigManager::initialize() {
         Serial.println("LittleFS Mount Failed");
         return false;
     }
-    
-    // 列出文件系统中的文件（调试用）
-    Serial.println("LittleFS files:");
-    File root = LittleFS.open("/");
-    File file = root.openNextFile();
-    while (file) {
-        Serial.print("  FILE: ");
-        Serial.print(file.name());
-        Serial.print("  SIZE: ");
-        Serial.println(file.size());
-        file = root.openNextFile();
-    }
 
     // 设置路由
     setupRoutes();
@@ -42,7 +33,7 @@ bool WebConfigManager::initialize() {
     // 启动服务器
     server->begin();
     isRunning = true;
-    Serial.println("[WebConfigManager] 异步Web服务器已在端口80启动");
+    LOG_INFO("[WebConfigManager] 异步Web服务器已在端口80启动");
     
     // 加载配置
     loadConfiguration();
@@ -76,12 +67,55 @@ void WebConfigManager::shutdown() {
     Serial.println("WebConfigManager: Shutdown completed");
 }
 
+// 过滤器：排除所有.gz文件和隐藏文件
+bool WebConfigManager::requestFilter(AsyncWebServerRequest* request) {
+    String url = request->url();  // 获取请求的URL路径
+    
+    // 检查路径是否应该被拒绝
+    if (url.endsWith(".gz")) return false;
+    if (url.endsWith(".map")) return false;
+    
+    // 只允许特定类型的文件请求
+    if (url.endsWith(".css") || 
+        url.endsWith(".js") || 
+        url.endsWith(".html") || 
+        url.endsWith(".htm") ||
+        url.endsWith(".png") || 
+        url.endsWith(".jpg") || 
+        url.endsWith(".jpeg") ||
+        url.endsWith(".gif") || 
+        url.endsWith(".ico") || 
+        url.endsWith(".svg") ||
+        url.endsWith(".ttf") || 
+        url.endsWith(".woff") || 
+        url.endsWith(".woff2") ||
+        url.endsWith(".eot") || 
+        url.endsWith(".json") || 
+        url.endsWith(".txt") ||
+        url.endsWith(".xml") ||
+        url.equals("/") ||  // 允许根路径
+        url.startsWith("/api/")) {  // 允许API请求
+        return true;
+    }
+    
+    // 默认拒绝
+    return false;
+}
+
 void WebConfigManager::setupRoutes() {
+    // 设置请求过滤器
+    auto configureHandler = [](AsyncStaticWebHandler* handler, const char* cacheControl = nullptr) {
+        handler->setFilter(WebConfigManager::requestFilter);
+        handler->setIsDir(false);
+        if (cacheControl) {
+            handler->setCacheControl(cacheControl);
+        }
+    };
 
     // 静态文件服务 - 直接从 LittleFS 提供文件
-     server->serveStatic("/css/", LittleFS, "/www/css/");
-     server->serveStatic("/js/", LittleFS, "/www/js/");
-     server->serveStatic("/assets/", LittleFS, "/www/assets/");
+    configureHandler(&server->serveStatic("/css/", LittleFS, "/www/css/"));
+    configureHandler(&server->serveStatic("/js/", LittleFS, "/www/js/"));
+    configureHandler(&server->serveStatic("/assets/", LittleFS, "/www/assets/"));
     
     // 页面路由
     server->on("/", HTTP_GET, [this](AsyncWebServerRequest *request) {
@@ -114,7 +148,6 @@ void WebConfigManager::setupRoutes() {
     server->on("/protocol", HTTP_GET, [this](AsyncWebServerRequest *request) {
         this->handleProtocolConfig(request);
     });
-
     
     // API路由
     server->on("/api/status", HTTP_GET, [this](AsyncWebServerRequest *request) {
@@ -131,6 +164,18 @@ void WebConfigManager::setupRoutes() {
     });
     server->on("/api/device", HTTP_GET, [this](AsyncWebServerRequest *request) {
         this->handleAPIDeviceInfo(request);
+    });
+    server->on("/api/health", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        handleHealthCheck(request);
+    });
+    server->on("/api/system/info", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        handleSystemInfo(request);
+    });
+    server->on("/api/system/restart", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        handleSystemRestart(request);
+    });
+    server->on("/api/filesystem", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        handleAPIFileSystemInfo(request);
     });
 
     // 404处理
@@ -229,7 +274,7 @@ void WebConfigManager::handleLogin(AsyncWebServerRequest *request) {
         }
     } else {
         // GET请求 - 显示登录页面
-        serveFile(request, "/www/login.html", "text/html");
+        serveFile(request, "/www/index.html", "text/html");
     }
 }
 
@@ -247,7 +292,7 @@ void WebConfigManager::handleSystemConfig(AsyncWebServerRequest *request) {
         request->redirect("/login");
         return;
     }
-    serveFile(request, "/www/system.html");
+    serveFile(request, "/www/index.html");
 }
 
 void WebConfigManager::handleNetworkConfig(AsyncWebServerRequest *request) {
@@ -255,7 +300,7 @@ void WebConfigManager::handleNetworkConfig(AsyncWebServerRequest *request) {
         request->redirect("/login");
         return;
     }
-    serveFile(request, "/www/network.html");
+    serveFile(request, "/www/index");
 }
 
 void WebConfigManager::handleUserManagement(AsyncWebServerRequest *request) {
@@ -263,7 +308,7 @@ void WebConfigManager::handleUserManagement(AsyncWebServerRequest *request) {
         request->redirect("/login");
         return;
     }
-    serveFile(request, "/www/users.html");
+    serveFile(request, "/www/index.html");
 }
 
 void WebConfigManager::handleDeviceMonitor(AsyncWebServerRequest *request) {
@@ -271,7 +316,7 @@ void WebConfigManager::handleDeviceMonitor(AsyncWebServerRequest *request) {
         request->redirect("/login");
         return;
     }
-    serveFile(request, "/www/monitor.html");
+    serveFile(request, "/www/index.html");
 }
 
 void WebConfigManager::handleOTAUpdate(AsyncWebServerRequest *request) {
@@ -279,7 +324,7 @@ void WebConfigManager::handleOTAUpdate(AsyncWebServerRequest *request) {
         request->redirect("/login");
         return;
     }
-    serveFile(request, "/www/ota.html");
+    serveFile(request, "/www/index.html");
 }
 
 void WebConfigManager::handleProtocolConfig(AsyncWebServerRequest *request) {
@@ -287,7 +332,7 @@ void WebConfigManager::handleProtocolConfig(AsyncWebServerRequest *request) {
         request->redirect("/login");
         return;
     }
-    serveFile(request, "/www/protocol.html");
+    serveFile(request, "/www/index.html");
 }
 
 // API处理函数
@@ -366,6 +411,96 @@ void WebConfigManager::handleAPIDeviceInfo(AsyncWebServerRequest *request) {
     String response;
     serializeJson(doc, response);
     request->send(200, "application/json", response);
+}
+
+// 处理健康检查请求
+void WebConfigManager::handleHealthCheck(AsyncWebServerRequest* request) {
+    FastBeeFramework* framework = FastBeeFramework::getInstance();
+    if (!framework || !framework->getHealthMonitor()) {
+        request->send(500, "application/json", "{\"error\": \"Health monitor not available\"}");
+        return;
+    }
+    
+    DynamicJsonDocument doc(512);
+    doc["status"] = framework-> getHealthMonitor() -> isSystemHealthy() ? "healthy" : "unhealthy";
+    doc["uptime"] = millis();
+    doc["free_heap"] = ESP.getFreeHeap();
+    doc["min_free_heap"] = ESP.getMinFreeHeap();
+    doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
+    doc["health_report"] = framework->getHealthMonitor() -> getHealthReport();
+    
+    String response;
+    serializeJson(doc, response);
+    request->send(200, "application/json", response);
+}
+
+// 处理系统信息请求
+void WebConfigManager::handleSystemInfo(AsyncWebServerRequest* request) {
+    DynamicJsonDocument doc(1024);
+    
+    // 基础信息
+    doc["device_name"] = "FastBee Device";
+    doc["firmware_version"] = "1.0.0";
+    doc["build_date"] = __DATE__ " " __TIME__;
+    doc["sdk_version"] = ESP.getSdkVersion();
+    
+    uint64_t chipid = ESP.getEfuseMac();
+    char chipidStr[13];
+    snprintf(chipidStr, sizeof(chipidStr), "%04X%08X", 
+             (uint16_t)(chipid >> 32), (uint32_t)chipid);
+    doc["chip_id"] = String(chipidStr);
+    
+    doc["chip_revision"] = ESP.getChipRevision();
+    doc["cpu_freq_mhz"] = ESP.getCpuFreqMHz();
+    doc["flash_size"] = ESP.getFlashChipSize();
+    doc["flash_speed"] = ESP.getFlashChipSpeed();
+    
+    // 内存信息
+    doc["free_heap"] = ESP.getFreeHeap();
+    doc["min_free_heap"] = ESP.getMinFreeHeap();
+    doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
+    doc["heap_fragmentation"] = ESP.getHeapSize();
+    doc["psram_size"] = ESP.getPsramSize();
+    doc["free_psram"] = ESP.getFreePsram();
+    
+    esp_reset_reason_t reason = esp_reset_reason();
+    const char* reasonStr;
+    switch(reason) {
+        case ESP_RST_POWERON: reasonStr = "Power On"; break;
+        case ESP_RST_SW: reasonStr = "Software Reset"; break;
+        case ESP_RST_PANIC: reasonStr = "Exception/Panic"; break;
+        case ESP_RST_INT_WDT: reasonStr = "Interrupt Watchdog"; break;
+        case ESP_RST_TASK_WDT: reasonStr = "Task Watchdog"; break;
+        case ESP_RST_WDT: reasonStr = "Other Watchdog"; break;
+        case ESP_RST_DEEPSLEEP: reasonStr = "Deep Sleep"; break;
+        case ESP_RST_BROWNOUT: reasonStr = "Brownout"; break;
+        case ESP_RST_SDIO: reasonStr = "SDIO"; break;
+        default: reasonStr = "Unknown";
+    }
+    doc["last_restart_reason"] = reasonStr;
+    
+    String response;
+    serializeJson(doc, response);
+    request->send(200, "application/json", response);
+}
+
+// 处理系统重启请求
+void WebConfigManager::handleSystemRestart(AsyncWebServerRequest* request) {
+    LOG_WARNING("System restart requested via API");
+    
+    // 发送响应
+    request->send(200, "application/json", "{\"message\": \"System will restart in 3 seconds\"}");
+    
+    // 延迟重启，让客户端有时间收到响应
+    delay(3000);
+    
+    LOG_INFO("Restarting system...");
+    ESP.restart();
+}
+
+void WebConfigManager::handleAPIFileSystemInfo(AsyncWebServerRequest* request) {
+    String jsonInfo = FileUtils::getFileSystemInfoJSON();
+    request->send(200, "application/json", jsonInfo);
 }
 
 // 配置管理方法

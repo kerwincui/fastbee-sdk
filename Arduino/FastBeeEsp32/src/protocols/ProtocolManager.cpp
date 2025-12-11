@@ -7,6 +7,7 @@
 
 #include "protocols/ProtocolManager.h"
 #include <memory>
+#include <systems/LoggerSystem.h>
 
 // 如果编译器不支持C++14的make_unique，我们自己实现一个
 #if __cplusplus < 201402L
@@ -31,7 +32,7 @@ bool ProtocolManager::initialize() {
         return true;
     }
     
-    Serial.println("Protocol Manager: Initializing...");
+    LOG_INFO("Protocol Manager: Initializing...");
     isInitialized = true;
     return true;
 }

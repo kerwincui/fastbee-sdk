@@ -34,6 +34,10 @@ private:
     void handleAPIConfig(AsyncWebServerRequest *request);
     void handleAPIUsers(AsyncWebServerRequest *request);
     void handleAPIDeviceInfo(AsyncWebServerRequest *request);
+    void handleHealthCheck(AsyncWebServerRequest* request);
+    void handleSystemInfo(AsyncWebServerRequest* request);
+    void handleSystemRestart(AsyncWebServerRequest* request);
+    void handleAPIFileSystemInfo(AsyncWebServerRequest* request);
     
     // 文件服务方法 
     bool serveFile(AsyncWebServerRequest *request,const String& path, const String& contentType = "text/html");
@@ -41,6 +45,9 @@ private:
     bool replacePlaceholders(String& content, const std::vector<std::pair<String, String>>& replacements);
     void setupRoutes();
     void loadConfiguration();
+
+    // 静态文件过滤gzip文件（AsyncWebServer会默认查找）
+    static bool requestFilter(AsyncWebServerRequest* request);
     
 public:
     WebConfigManager(AsyncWebServer* webServerPtr);
