@@ -42,8 +42,8 @@ char *userId = (char *)"1";
 char *authCode = (char *)"";
 
 // 设备信息配置
-char *deviceNum = (char *)"DEVICE99999999";
-char *productId = (char *)"41";
+char *deviceNum = (char *)"D1G89M6XMJI8";
+char *productId = (char *)"154";
 float firmwareVersion = 2.0;
 // 经度和纬度可选，如果产品使用设备定位，则必须传
 float latitude = 0;
@@ -53,8 +53,8 @@ float longitude = 0;
 char *mqttHost = (char *)"iot.fastbee.cn";
 int mqttPort = 1883;
 char *mqttUserName = (char *)"FastBee";
-char *mqttPwd = (char *)"P47T6OD5IPFWHUM6";
-char mqttSecret[17] = "KX3TSH4Q4OS835DO";
+char *mqttPwd = (char *)"PV7005J72118P7G2";
+char mqttSecret[17] = "K6LERR0ZEV18X5ZP";
 
 // NTP地址（用于获取时间,修改为自己部署项目的接口地址）
 String ntpServer = "http://iot.fastbee.cn:8080/iot/tool/ntp?deviceSendTime=";
